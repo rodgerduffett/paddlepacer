@@ -26,6 +26,9 @@ class SavedCheckpoint {
 /// The parts of a saved run needed for the day overview.
 class RunSummary {
   final String fileName;
+
+  /// Full path of the saved run file (for sharing), if known.
+  final String? filePath;
   final DateTime startTime;
   final String? setId;
   final bool simulated;
@@ -42,6 +45,7 @@ class RunSummary {
 
   const RunSummary({
     required this.fileName,
+    this.filePath,
     required this.startTime,
     required this.setId,
     required this.simulated,
@@ -57,7 +61,11 @@ class RunSummary {
   SavedCheckpoint? get finish =>
       completed && results.isNotEmpty ? results.last : null;
 
-  static RunSummary fromJson(String fileName, Map<String, dynamic> j) {
+  static RunSummary fromJson(
+    String fileName,
+    Map<String, dynamic> j, {
+    String? filePath,
+  }) {
     final plan = j['plan'] as Map<String, dynamic>;
     final start = DateTime.parse(j['startTime'] as String).toLocal();
     final results = [
@@ -71,6 +79,7 @@ class RunSummary {
     ];
     return RunSummary(
       fileName: fileName,
+      filePath: filePath,
       startTime: start,
       setId: j['setId'] as String?,
       simulated: j['simulated'] as bool? ?? false,
@@ -134,7 +143,11 @@ class RunHistory {
       if (e is! File || !e.path.endsWith('.json')) continue;
       try {
         final j = jsonDecode(await e.readAsString()) as Map<String, dynamic>;
-        final r = RunSummary.fromJson(e.uri.pathSegments.last, j);
+        final r = RunSummary.fromJson(
+          e.uri.pathSegments.last,
+          j,
+          filePath: e.path,
+        );
         final t = r.startTime;
         if (t.year == day.year && t.month == day.month && t.day == day.day) {
           runs.add(r);

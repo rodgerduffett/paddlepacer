@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../race/run_history.dart';
+import '../race/run_share.dart';
 import 'format.dart';
 
 /// Fun names for the day's runs, shown on the button and in the title.
@@ -100,6 +101,14 @@ class _DayRunsPageState extends State<DayRunsPage> {
       appBar: AppBar(
         title: Text("Today's ${widget.label.toLowerCase()}"),
         actions: [
+          if (sets != null && sets.isNotEmpty)
+            IconButton(
+              onPressed: () => shareRuns([
+                for (final s in sets.reversed) ...s.runs,
+              ], subject: "Pacemaker: today's runs"),
+              icon: const Icon(Icons.share),
+              tooltip: "Share all today's runs",
+            ),
           if (widget.onStartNewSet != null)
             TextButton.icon(
               onPressed: _startNewSet,
@@ -169,6 +178,12 @@ class _SetCard extends StatelessWidget {
                 ),
                 if (f.simulated) const _Tag('sim'),
                 if (current) const _Tag('current'),
+                IconButton(
+                  onPressed: () => shareRuns(set.runs),
+                  icon: const Icon(Icons.share),
+                  tooltip: 'Share this set',
+                  visualDensity: VisualDensity.compact,
+                ),
               ],
             ),
             Text(
