@@ -86,7 +86,7 @@ class RaceSession extends ChangeNotifier {
   bool get recordingAfterFinish => _recordingAfterFinish;
 
   /// Everything about this run so far, for saving.
-  RunRecord? toRecord({required bool simulated}) {
+  RunRecord? toRecord({required bool simulated, String? setId}) {
     final start = _startTime;
     if (start == null) return null;
     return RunRecord(
@@ -99,6 +99,7 @@ class RaceSession extends ChangeNotifier {
       results: List.of(results),
       fixes: List.of(_allFixes),
       samples: List.of(samples),
+      setId: setId,
     );
   }
 

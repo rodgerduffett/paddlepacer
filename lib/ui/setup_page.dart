@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/profile.dart';
 import '../location/gps_monitor.dart';
 import '../profiles/profile_store.dart';
+import '../race/run_history.dart';
+import 'day_runs_page.dart';
 import 'profile_editor_page.dart';
 import 'gps_status_tile.dart';
 import 'race_page.dart';
@@ -45,6 +47,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   int _countdownS = 15;
 
   final _store = ProfileStore();
+  final _history = RunHistory();
+  final _sets = RunSets();
   List<PaceProfile> _profiles = ProfileStore.builtInsFor(500);
   PaceProfile _profile = ProfileStore.builtInsFor(500).first;
 
@@ -108,6 +112,29 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     v ? _gps.stop() : _gps.start();
   }
 
+  /// The settings that define a set; changing any of them starts a new one.
+  String _signature(Duration target) => RunSets.signature(
+    distanceM: _distance,
+    target: target,
+    profileName: _profile.name,
+    intervalM: _interval,
+    simulated: _simulate,
+  );
+
+  void _openDay() {
+    final target = _targetTime;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DayRunsPage(
+          history: _history,
+          onStartNewSet: target == null
+              ? null
+              : () => _sets.startNew(_signature(target)),
+        ),
+      ),
+    );
+  }
+
   /// Opens the Ready screen: big START / Back buttons for use in the boat.
   Future<void> _start() async {
     final target = _targetTime;
@@ -127,6 +154,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               ? SimulationSettings(paceFactor: _simPace, speed: _simSpeed)
               : null,
           gps: _simulate ? null : _gps,
+          setSignature: _signature(target),
+          sets: _sets,
+          history: _history,
         ),
       ),
     );
@@ -137,7 +167,16 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     final theme = Theme.of(context);
     final targetValid = _targetTime != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pacemaker')),
+      appBar: AppBar(
+        title: const Text('Pacemaker'),
+        actions: [
+          IconButton(
+            onPressed: _openDay,
+            icon: const Icon(Icons.list),
+            tooltip: "Today's runs",
+          ),
+        ],
+      ),
       body: ListView(
         padding:
             const EdgeInsets.all(16) +

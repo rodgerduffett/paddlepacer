@@ -6,6 +6,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../core/profile.dart';
 import '../core/race_tracker.dart';
 import '../location/gps_monitor.dart';
+import '../race/run_history.dart';
+import 'day_runs_page.dart';
 import 'format.dart';
 import 'gps_status_tile.dart';
 import 'race_page.dart';
@@ -25,6 +27,11 @@ class ReadyPage extends StatefulWidget {
   /// race runs, since the race takes over the GPS.
   final GpsMonitor? gps;
 
+  /// Settings signature (see [RunSets.signature]) used to pick the set.
+  final String setSignature;
+  final RunSets sets;
+  final RunHistory history;
+
   const ReadyPage({
     super.key,
     required this.plan,
@@ -32,6 +39,9 @@ class ReadyPage extends StatefulWidget {
     required this.countdown,
     this.simulation,
     this.gps,
+    required this.setSignature,
+    required this.sets,
+    required this.history,
   });
 
   @override
@@ -40,12 +50,41 @@ class ReadyPage extends StatefulWidget {
 
 class _ReadyPageState extends State<ReadyPage> {
   List<CheckpointResult>? _last;
-  int _runs = 0;
+  int _runsInSet = 0;
+  int _runsHere = 0;
+  String? _setId;
 
   @override
   void initState() {
     super.initState();
     _setWakelock(true);
+    _loadSet();
+  }
+
+  /// Finds the current set and how many runs it already has today.
+  Future<void> _loadSet() async {
+    final id = await widget.sets.currentFor(widget.setSignature);
+    final today = await widget.history.loadDay(DateTime.now());
+    if (!mounted) return;
+    setState(() {
+      _setId = id;
+      _runsInSet = today.where((r) => r.setId == id).length;
+    });
+  }
+
+  Future<void> _openDay() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DayRunsPage(
+          history: widget.history,
+          currentSetId: _setId,
+          onStartNewSet: () => widget.sets.startNew(widget.setSignature),
+        ),
+      ),
+    );
+    // A new set may have been started.
+    await _loadSet();
+    if (mounted && _runsInSet == 0) setState(() => _last = null);
   }
 
   @override
@@ -73,17 +112,19 @@ class _ReadyPageState extends State<ReadyPage> {
           countdown: widget.countdown,
           simulation: widget.simulation,
           returnWhenDone: true,
+          setId: _setId,
         ),
       ),
     );
     if (!mounted) return;
     if (gps != null) unawaited(gps.start());
-    setState(() {
-      if (results != null && results.isNotEmpty) {
+    if (results != null && results.isNotEmpty) {
+      setState(() {
         _last = results;
-        _runs++;
-      }
-    });
+        _runsHere++;
+      });
+      await _loadSet(); // run number within the set, from the saved files
+    }
   }
 
   @override
@@ -110,7 +151,8 @@ class _ReadyPageState extends State<ReadyPage> {
               if (_last != null)
                 _LastRun(
                   results: _last!,
-                  run: _runs,
+                  run: _runsInSet,
+                  onTap: _openDay,
                   complete: _last!.length == widget.checkpoints.length,
                 ),
               const SizedBox(height: 12),
@@ -126,13 +168,30 @@ class _ReadyPageState extends State<ReadyPage> {
               const SizedBox(height: 16),
               SizedBox(
                 height: 88,
-                child: OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.arrow_back, size: 32),
-                  label: Text(
-                    _runs > 0 ? 'Done' : 'Back',
-                    style: theme.textTheme.headlineMedium,
-                  ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.arrow_back, size: 32),
+                        label: Text(
+                          _runsHere > 0 ? 'Done' : 'Back',
+                          style: theme.textTheme.headlineMedium,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: OutlinedButton.icon(
+                        onPressed: _openDay,
+                        icon: const Icon(Icons.list, size: 32),
+                        label: Text('Today', style: theme.textTheme.titleLarge),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -185,11 +244,13 @@ class _LastRun extends StatelessWidget {
 
   /// False if the run was abandoned before the finish.
   final bool complete;
+  final VoidCallback onTap;
 
   const _LastRun({
     required this.results,
     required this.run,
     required this.complete,
+    required this.onTap,
   });
 
   @override
@@ -199,49 +260,53 @@ class _LastRun extends StatelessWidget {
     final good = last.onPace;
     final colour = good ? Colors.green.shade600 : Colors.amber.shade800;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  complete
-                      ? 'Run $run'
-                      : 'Run $run · stopped at ${last.distanceM.round()} m',
-                  style: theme.textTheme.titleMedium,
-                ),
-                Text(
-                  '${formatRaceTime(last.actual)}  ${formatDelta(last.delta)}',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: colour,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    complete
+                        ? 'Run $run'
+                        : 'Run $run · stopped at ${last.distanceM.round()} m',
+                    style: theme.textTheme.titleMedium,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              alignment: WrapAlignment.center,
-              children: [
-                for (final r in results)
-                  Container(
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: r.onPace
-                          ? Colors.green.shade600
-                          : Colors.amber.shade800,
+                  Text(
+                    '${formatRaceTime(last.actual)}  ${formatDelta(last.delta)}',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: colour,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-              ],
-            ),
-          ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final r in results)
+                    Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: r.onPace
+                            ? Colors.green.shade600
+                            : Colors.amber.shade800,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -19,6 +19,9 @@ class RunRecord {
   final LatLng? startPoint;
   final bool simulated;
   final bool completed;
+
+  /// Groups runs done with the same settings in one session.
+  final String? setId;
   final List<CheckpointResult> results;
   final List<GpsFix> fixes;
   final List<TrackSample> samples;
@@ -33,6 +36,7 @@ class RunRecord {
     required this.results,
     required this.fixes,
     required this.samples,
+    this.setId,
   });
 
   int _ms(DateTime t) => t.difference(startTime).inMilliseconds;
@@ -41,6 +45,7 @@ class RunRecord {
     'format': formatVersion,
     'startTime': startTime.toUtc().toIso8601String(),
     'simulated': simulated,
+    'setId': setId,
     'completed': completed,
     'plan': {
       'distanceM': plan.distanceM,

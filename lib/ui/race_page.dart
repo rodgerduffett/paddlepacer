@@ -28,6 +28,9 @@ class RacePage extends StatefulWidget {
   /// finished run has been saved, i.e. after the post-finish recording.
   final bool returnWhenDone;
 
+  /// Set this run belongs to (see RunSets).
+  final String? setId;
+
   const RacePage({
     super.key,
     required this.plan,
@@ -35,6 +38,7 @@ class RacePage extends StatefulWidget {
     required this.countdown,
     this.simulation,
     this.returnWhenDone = false,
+    this.setId,
   });
 
   @override
@@ -105,7 +109,10 @@ class _RacePageState extends State<RacePage> {
   /// Saves the run once, whether finished, failed or abandoned mid-race.
   Future<void> _save() async {
     if (_saved) return;
-    final record = _session.toRecord(simulated: _simulated);
+    final record = _session.toRecord(
+      simulated: _simulated,
+      setId: widget.setId,
+    );
     if (record == null) return; // never got past the countdown
     _saved = true;
     try {

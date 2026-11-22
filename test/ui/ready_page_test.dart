@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacemaker/core/profile.dart';
+import 'dart:io';
+
 import 'package:pacemaker/location/gps_monitor.dart';
+import 'package:pacemaker/race/run_history.dart';
 import 'package:pacemaker/ui/race_page.dart';
 import 'package:pacemaker/ui/ready_page.dart';
 
@@ -12,12 +15,16 @@ void main() {
     targetTime: const Duration(seconds: 110),
   );
 
+  final dir = Directory.systemTemp.createTempSync('pacemaker_ready');
+  tearDownAll(() => dir.deleteSync(recursive: true));
+  final sets = RunSets(documents: () async => dir);
+  final history = RunHistory(documents: () async => dir);
+
   Widget app(Widget page) => MaterialApp(
     home: Builder(
       builder: (context) => TextButton(
-        onPressed: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => page)),
+        onPressed: () =>
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
         child: const Text('open'),
       ),
     ),
@@ -31,6 +38,9 @@ void main() {
           checkpoints: plan.checkpointsEvery(100),
           countdown: const Duration(seconds: 15),
           simulation: const SimulationSettings(paceFactor: 1, speed: 4),
+          setSignature: 'sig',
+          sets: sets,
+          history: history,
         ),
       ),
     );
@@ -41,7 +51,10 @@ void main() {
     expect(find.text('15 s countdown'), findsOneWidget);
     expect(find.textContaining('500 m'), findsOneWidget);
     final start = tester.widget<FilledButton>(
-      find.ancestor(of: find.text('START'), matching: find.byType(FilledButton)),
+      find.ancestor(
+        of: find.text('START'),
+        matching: find.byType(FilledButton),
+      ),
     );
     expect(start.onPressed, isNotNull);
 
@@ -60,6 +73,9 @@ void main() {
           checkpoints: plan.checkpointsEvery(100),
           countdown: const Duration(seconds: 15),
           gps: gps,
+          setSignature: 'sig',
+          sets: sets,
+          history: history,
         ),
       ),
     );
