@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 
 import 'device_fix_source.dart';
 
@@ -57,6 +58,8 @@ class GpsMonitor extends ChangeNotifier {
       return _set(GpsStatus.permissionDenied);
     }
 
+    await _askNotificationsOnce();
+
     _set(GpsStatus.searching);
     await _sub?.cancel();
     _sub =
@@ -70,6 +73,25 @@ class GpsMonitor extends ChangeNotifier {
                 : GpsStatus.searching,
           );
         }, onError: (Object _) => _set(GpsStatus.serviceDisabled));
+  }
+
+  static bool _askedNotifications = false;
+
+  /// On Android 13+ the "race in progress" notification is hidden unless the
+  /// app may post notifications. Tracking works either way, so ask once per
+  /// app run, right after location, and never insist.
+  Future<void> _askNotificationsOnce() async {
+    if (_askedNotifications ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    _askedNotifications = true;
+    try {
+      final status = await ph.Permission.notification.status;
+      if (status.isDenied) await ph.Permission.notification.request();
+    } catch (_) {
+      // Not fatal: the race runs without the notification showing.
+    }
   }
 
   /// Stops watching (e.g. before the race takes over the GPS).

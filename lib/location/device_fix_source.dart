@@ -24,6 +24,11 @@ LocationSettings raceLocationSettings({bool foreground = true}) {
               notificationTitle: 'Pacemaker race in progress',
               notificationText: 'Tracking your pace with GPS',
               notificationChannelName: 'Race tracking',
+              // Small white status-bar icon (res/drawable-*/ic_stat_pacemaker).
+              notificationIcon: AndroidResource(
+                name: 'ic_stat_pacemaker',
+                defType: 'drawable',
+              ),
               enableWakeLock: true,
               setOngoing: true,
             )
