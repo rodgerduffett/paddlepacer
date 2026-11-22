@@ -1,0 +1,121 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import '../core/clock.dart';
+import '../core/geo.dart';
+import '../core/profile.dart';
+import 'fix_source.dart';
+
+/// A virtual athlete paddling a straight course, reported through noisy
+/// 1 Hz GPS fixes, for testing at a desk.
+///
+/// The athlete follows [plan]'s profile shape, but [paceFactor] times
+/// slower (1.03 = 3% behind target throughout; 0.98 = 2% ahead). They keep
+/// paddling past the finish so the last checkpoint is always crossed.
+class SimulatedFixSource extends FixSource {
+  final RacePlan plan;
+  final Clock clock;
+  final double paceFactor;
+
+  /// Standard deviation of GPS error per axis, in metres.
+  final double gpsNoiseM;
+
+  /// Start position and course heading (degrees clockwise from north).
+  final LatLng startPosition;
+  final double headingDeg;
+
+  final Duration interval;
+  final math.Random _rng;
+
+  StreamController<GpsFix>? _controller;
+  Timer? _timer;
+  DateTime? _raceStart;
+  double _noiseX = 0, _noiseY = 0;
+
+  SimulatedFixSource({
+    required this.plan,
+    required this.clock,
+    this.paceFactor = 1.0,
+    this.gpsNoiseM = 2.5,
+    this.startPosition = const LatLng(49.25, -123.10),
+    this.headingDeg = 20,
+    this.interval = const Duration(seconds: 1),
+    int? seed,
+  }) : _rng = math.Random(seed);
+
+  @override
+  Stream<GpsFix> start() {
+    _controller = StreamController<GpsFix>();
+    _timer = clock.periodic(interval, (_) => _emit());
+    return _controller!.stream;
+  }
+
+  @override
+  void raceStarted(DateTime time) => _raceStart = time;
+
+  @override
+  Future<void> stop() async {
+    _timer?.cancel();
+    _timer = null;
+    await _controller?.close();
+    _controller = null;
+  }
+
+  void _emit() {
+    final now = clock.now();
+    final start = _raceStart;
+    final distance = start == null ? 0.0 : distanceAt(now.difference(start));
+
+    // GPS error wanders rather than jumping independently each second, so
+    // model it as a first-order autoregressive process.
+    const keep = 0.8;
+    final fresh = gpsNoiseM * math.sqrt(1 - keep * keep);
+    _noiseX = keep * _noiseX + fresh * _gaussian();
+    _noiseY = keep * _noiseY + fresh * _gaussian();
+
+    final h = headingDeg * math.pi / 180;
+    final frame = LocalFrame(startPosition);
+    final p = frame.toLatLng(LocalPoint(
+      distance * math.sin(h) + _noiseX,
+      distance * math.cos(h) + _noiseY,
+    ));
+    _controller?.add(GpsFix(now, p, accuracyM: gpsNoiseM * 1.5));
+  }
+
+  /// True distance covered by the virtual athlete after [elapsed].
+  double distanceAt(Duration elapsed) {
+    final total = plan.targetTime.inMicroseconds * paceFactor;
+    final f = elapsed.inMicroseconds / total;
+    if (f <= 0) return 0;
+    if (f >= 1) {
+      // Past the finish: carry on at final-section speed.
+      final lastSpeed = _finishSpeed(total);
+      return plan.distanceM + lastSpeed * (elapsed.inMicroseconds - total);
+    }
+    // Invert the profile (time fraction → distance fraction) by bisection;
+    // it is monotone, so this always converges.
+    var lo = 0.0, hi = 1.0;
+    for (var i = 0; i < 40; i++) {
+      final mid = (lo + hi) / 2;
+      if (plan.profile.timeFractionAt(mid) < f) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return (lo + hi) / 2 * plan.distanceM;
+  }
+
+  /// Speed over the last 5% of the race, in metres per microsecond.
+  double _finishSpeed(double totalMicros) {
+    final dt = 1 - plan.profile.timeFractionAt(0.95);
+    return 0.05 * plan.distanceM / (dt * totalMicros);
+  }
+
+  double _gaussian() {
+    // Box–Muller.
+    final u = 1 - _rng.nextDouble();
+    final v = _rng.nextDouble();
+    return math.sqrt(-2 * math.log(u)) * math.cos(2 * math.pi * v);
+  }
+}

@@ -1,0 +1,150 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pacemaker/audio/race_sounds.dart';
+import 'package:pacemaker/core/clock.dart';
+import 'package:pacemaker/core/profile.dart';
+import 'package:pacemaker/location/simulated_fix_source.dart';
+import 'package:pacemaker/race/race_session.dart';
+
+class RecordingSounds extends RaceSounds {
+  final Clock clock;
+  final DateTime origin;
+  final List<(Duration, String)> played = [];
+
+  RecordingSounds(this.clock, this.origin);
+
+  void _rec(String s) => played.add((clock.now().difference(origin), s));
+
+  @override
+  void tick() => _rec('tick');
+  @override
+  void go() => _rec('go');
+  @override
+  void onPace() => _rec('chime');
+  @override
+  void behind() => _rec('warning');
+}
+
+/// A clock driven by fake_async's virtual time.
+class FakeClock implements Clock {
+  final FakeAsync fake;
+  final DateTime origin;
+
+  FakeClock(this.fake, this.origin);
+
+  @override
+  DateTime now() => origin.add(fake.elapsed);
+
+  @override
+  Timer timer(Duration duration, void Function() callback) =>
+      Timer(duration, callback);
+
+  @override
+  Timer periodic(Duration period, void Function(Timer) callback) =>
+      Timer.periodic(period, callback);
+}
+
+void main() {
+  final origin = DateTime.utc(2026, 11, 22, 10);
+  final plan = RacePlan(
+    profile: PaceProfile.genericSprint(),
+    distanceM: 500,
+    targetTime: const Duration(seconds: 110),
+  );
+
+  (RaceSession, RecordingSounds) run(double paceFactor,
+      {double noise = 2.5, int seed = 1}) {
+    late RaceSession session;
+    late RecordingSounds sounds;
+    fakeAsync((fake) {
+      final clock = FakeClock(fake, origin);
+      sounds = RecordingSounds(clock, origin);
+      session = RaceSession(
+        plan: plan,
+        checkpoints: plan.checkpointsEvery(100),
+        source: SimulatedFixSource(
+          plan: plan,
+          clock: clock,
+          paceFactor: paceFactor,
+          gpsNoiseM: noise,
+          seed: seed,
+        ),
+        sounds: sounds,
+        clock: clock,
+        countdown: const Duration(seconds: 15),
+      );
+      session.start();
+      fake.elapse(const Duration(minutes: 3));
+    });
+    return (session, sounds);
+  }
+
+  test('countdown ticks at T-4 and T-2 then sounds go at the end', () {
+    final (_, sounds) = run(1.0);
+    final starts = sounds.played.take(3).toList();
+    expect(starts, [
+      (const Duration(seconds: 11), 'tick'),
+      (const Duration(seconds: 13), 'tick'),
+      (const Duration(seconds: 15), 'go'),
+    ]);
+  });
+
+  test('athlete ahead of plan hears a chime at every checkpoint', () {
+    final (session, sounds) = run(0.97);
+    expect(session.phase, RacePhase.finished);
+    final feedback = sounds.played.skip(3).map((e) => e.$2).toList();
+    expect(feedback, List.filled(5, 'chime'));
+    expect(session.results.length, 5);
+  });
+
+  test('athlete behind plan hears warnings', () {
+    final (session, sounds) = run(1.03);
+    expect(session.phase, RacePhase.finished);
+    final feedback = sounds.played.skip(3).map((e) => e.$2).toList();
+    expect(feedback, List.filled(5, 'warning'));
+  });
+
+  test('finish time is unbiased and within GPS error bounds', () {
+    // 3% slow on a 110s plan → 113.3s true finish time. With 2.5m GPS noise
+    // individual runs scatter by about ±1s (≈ noise / boat speed), but must
+    // not be biased early or late.
+    final errors = <double>[];
+    for (var seed = 0; seed < 40; seed++) {
+      final (session, _) = run(1.03, seed: seed);
+      final err = session.results.last.actual.inMilliseconds / 1000 - 113.3;
+      expect(err.abs(), lessThan(2.5), reason: 'seed $seed');
+      errors.add(err);
+    }
+    final mean = errors.reduce((a, b) => a + b) / errors.length;
+    expect(mean.abs(), lessThan(0.3));
+  });
+
+  test('finish time is precise with clean GPS', () {
+    final (session, _) = run(1.03, noise: 0);
+    expect(session.results.last.actual.inMilliseconds / 1000,
+        closeTo(113.3, 0.05));
+  });
+
+  test('cancel stops everything', () {
+    fakeAsync((fake) {
+      final clock = FakeClock(fake, origin);
+      final sounds = RecordingSounds(clock, origin);
+      final session = RaceSession(
+        plan: plan,
+        checkpoints: plan.checkpointsEvery(100),
+        source: SimulatedFixSource(plan: plan, clock: clock, seed: 1),
+        sounds: sounds,
+        clock: clock,
+      );
+      session.start();
+      fake.elapse(const Duration(seconds: 5));
+      session.cancel();
+      fake.elapse(const Duration(minutes: 3));
+      expect(session.phase, RacePhase.idle);
+      expect(sounds.played, isEmpty);
+      expect(fake.periodicTimerCount, 0);
+    });
+  });
+}

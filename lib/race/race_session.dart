@@ -1,0 +1,184 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../audio/race_sounds.dart';
+import '../core/clock.dart';
+import '../core/course.dart';
+import '../core/geo.dart';
+import '../core/profile.dart';
+import '../core/race_tracker.dart';
+import '../location/fix_source.dart';
+
+enum RacePhase { idle, countdown, racing, finished, failed }
+
+/// Runs one race: countdown with start beep, then GPS tracking with a tone
+/// at each checkpoint.
+///
+/// The countdown gives the athlete time to stow the phone and pick up the
+/// paddle; short ticks at [countdownTicks] before the start (by default
+/// T-4s and T-2s) lead into the long go beep.
+/// Fixes received while waiting on the line are averaged to fix the start
+/// point accurately.
+class RaceSession extends ChangeNotifier {
+  final RacePlan plan;
+  final List<double> checkpoints;
+  final FixSource source;
+  final RaceSounds sounds;
+  final Clock clock;
+  final Duration countdown;
+
+  /// When to tick, measured back from the go beep.
+  final List<Duration> countdownTicks;
+
+  /// Only fixes from this final part of the countdown are averaged for the
+  /// start point, after the athlete has settled on the line.
+  final Duration startAveragingWindow;
+
+  RacePhase _phase = RacePhase.idle;
+  String? _error;
+  DateTime? _countdownEnd;
+  DateTime? _startTime;
+  RaceTracker? _tracker;
+  final List<GpsFix> _lineFixes = [];
+  StreamSubscription<GpsFix>? _sub;
+  final List<Timer> _timers = [];
+  Timer? _ticker;
+
+  RaceSession({
+    required this.plan,
+    required this.checkpoints,
+    required this.source,
+    required this.sounds,
+    this.clock = const SystemClock(),
+    this.countdown = const Duration(seconds: 15),
+    this.countdownTicks = const [Duration(seconds: 4), Duration(seconds: 2)],
+    this.startAveragingWindow = const Duration(seconds: 5),
+  });
+
+  RacePhase get phase => _phase;
+  String? get error => _error;
+  List<CheckpointResult> get results => _tracker?.results ?? const [];
+  List<TrackSample> get samples => _tracker?.samples ?? const [];
+  double get distanceM => _tracker?.distanceM ?? 0;
+
+  /// Time left in the countdown (zero once racing).
+  Duration get countdownRemaining {
+    final end = _countdownEnd;
+    if (end == null || _phase != RacePhase.countdown) return Duration.zero;
+    final left = end.difference(clock.now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Race time since the start beep.
+  Duration get elapsed {
+    final start = _startTime;
+    if (start == null) return Duration.zero;
+    if (_phase == RacePhase.finished && results.isNotEmpty) {
+      return results.last.actual;
+    }
+    return clock.now().difference(start);
+  }
+
+  Future<void> start() async {
+    if (_phase != RacePhase.idle) return;
+    _phase = RacePhase.countdown;
+    _countdownEnd = clock.now().add(countdown);
+    _sub = source.start().listen(_onFix, onError: _fail);
+
+    for (final before in countdownTicks) {
+      final at = countdown - before;
+      if (!at.isNegative) _timers.add(clock.timer(at, sounds.tick));
+    }
+    _timers.add(clock.timer(countdown, _go));
+    _ticker = clock.periodic(
+        const Duration(milliseconds: 100), (_) => notifyListeners());
+    notifyListeners();
+  }
+
+  void _go() {
+    if (_phase != RacePhase.countdown) return;
+    final now = clock.now();
+    sounds.go();
+    _startTime = now;
+    source.raceStarted(now);
+    _phase = RacePhase.racing;
+    if (_lineFixes.isNotEmpty) _beginTracking();
+    // Otherwise the first fix after the beep becomes the start point.
+    notifyListeners();
+  }
+
+  void _beginTracking() {
+    final windowStart = _startTime!.subtract(startAveragingWindow);
+    final settled = _lineFixes.where((f) => !f.time.isBefore(windowStart));
+    final usable = settled.isNotEmpty ? settled : [_lineFixes.last];
+    final startPoint = meanPosition(usable.map((f) => f.position));
+    _tracker = RaceTracker(
+      plan: plan,
+      course: StraightCourse(startPoint),
+      checkpoints: checkpoints,
+      startTime: _startTime!,
+    );
+  }
+
+  void _onFix(GpsFix fix) {
+    switch (_phase) {
+      case RacePhase.countdown:
+        _lineFixes.add(fix);
+      case RacePhase.racing:
+        if (_tracker == null) {
+          _lineFixes.add(fix);
+          _beginTracking();
+          return;
+        }
+        final crossed = _tracker!.addFix(fix);
+        if (crossed.isNotEmpty) {
+          // If one fix crosses two checkpoints, only the latest matters.
+          crossed.last.onPace ? sounds.onPace() : sounds.behind();
+          notifyListeners();
+        }
+        if (_tracker!.finished) _finish();
+      default:
+        break;
+    }
+  }
+
+  void _finish() {
+    _phase = RacePhase.finished;
+    _shutdown();
+    notifyListeners();
+  }
+
+  void _fail(Object e) {
+    _phase = RacePhase.failed;
+    _error = e.toString();
+    _shutdown();
+    notifyListeners();
+  }
+
+  /// Abandons the race.
+  Future<void> cancel() async {
+    if (_phase == RacePhase.finished || _phase == RacePhase.failed) return;
+    _phase = RacePhase.idle;
+    _shutdown();
+    notifyListeners();
+  }
+
+  void _shutdown() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _timers.clear();
+    _ticker?.cancel();
+    _ticker = null;
+    _sub?.cancel();
+    _sub = null;
+    source.stop();
+  }
+
+  @override
+  void dispose() {
+    _shutdown();
+    super.dispose();
+  }
+}
