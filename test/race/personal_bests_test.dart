@@ -112,4 +112,21 @@ void main() {
     final again = PersonalBests(documents: () async => dir);
     expect((await again.forDistance(500))!.time.inMilliseconds, 112000);
   });
+
+  test('reset clears a PB without rebuilding it from old runs', () async {
+    write('a', run(500, 4.5));
+    write('b', run(200, 4.8));
+    final pbs = PersonalBests(documents: () async => dir);
+    expect(await pbs.forDistance(500), isNotNull);
+    await pbs.reset(500);
+    expect(await pbs.forDistance(500), isNull);
+    expect(await pbs.forDistance(200), isNotNull);
+    // A fresh instance reads the file: still cleared.
+    final again = PersonalBests(documents: () async => dir);
+    expect(await again.forDistance(500), isNull);
+    await again.resetAll();
+    expect(await again.loadAll(), isEmpty);
+    // Any finished run now sets a new PB.
+    expect(await again.wouldBeBest(500, const Duration(minutes: 9)), isTrue);
+  });
 }

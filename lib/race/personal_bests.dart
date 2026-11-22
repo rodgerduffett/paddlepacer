@@ -155,6 +155,17 @@ class PersonalBests {
     return true;
   }
 
+  /// Clears the PB at [distanceM]; the next finished run there sets a new
+  /// one. Older runs are not reconsidered.
+  Future<void> reset(double distanceM) async {
+    final all = await loadAll()
+      ..remove(distanceM);
+    await _write(all);
+  }
+
+  /// Clears every PB (e.g. a new season).
+  Future<void> resetAll() => _write({});
+
   Future<void> _write(Map<double, PersonalBest> all) async {
     final f = await _file();
     await f.parent.create(recursive: true);

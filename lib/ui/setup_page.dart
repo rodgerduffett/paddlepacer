@@ -9,6 +9,7 @@ import 'day_runs_page.dart';
 import 'profile_editor_page.dart';
 import 'format.dart';
 import 'gps_status_tile.dart';
+import 'personal_bests_page.dart';
 import 'race_page.dart';
 import 'ready_page.dart';
 import 'target_time_field.dart';
@@ -100,6 +101,13 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     final pb = await _pbs.forDistance(_distance);
     if (!mounted) return;
     setState(() => _pb = pb);
+  }
+
+  Future<void> _openPbs() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => PersonalBestsPage(store: _pbs)));
+    await _loadPb();
   }
 
   Future<void> _editProfile() async {
@@ -209,6 +217,11 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
             icon: const Icon(Icons.list),
             tooltip: "Today's glory",
           ),
+          IconButton(
+            onPressed: _openPbs,
+            icon: const Icon(Icons.emoji_events),
+            tooltip: 'Personal bests',
+          ),
         ],
       ),
       body: ListView(
@@ -255,6 +268,14 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
             value: _chasing,
             onChanged: _pb == null ? null : (v) => setState(() => _chasePb = v),
           ),
+          if (_pb != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _openPbs,
+                child: const Text('Manage personal bests'),
+              ),
+            ),
           const SizedBox(height: 12),
           // Chasing the PB: target and profile come from it.
           IgnorePointer(
