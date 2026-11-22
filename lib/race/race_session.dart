@@ -42,6 +42,13 @@ class RaceSession extends ChangeNotifier {
   /// still, and the run file shows where the app placed that mark.
   final Duration postFinishRecording;
 
+  /// Fuse GPS Doppler speed with position (see [DistanceFilter]). Off by
+  /// default: on the Galaxy A16 the chip already smooths positions, which
+  /// were within ±3.6m at a measured 100m mark, while its speed reading lags
+  /// several seconds behind changes and has no direction, so fusing it made
+  /// the estimate lag at the start and overshoot after stopping.
+  final bool useSpeedFilter;
+
   RacePhase _phase = RacePhase.idle;
   String? _error;
   DateTime? _countdownEnd;
@@ -65,6 +72,7 @@ class RaceSession extends ChangeNotifier {
     this.countdownTicks = const [Duration(seconds: 4), Duration(seconds: 2)],
     this.startAveragingWindow = const Duration(seconds: 5),
     this.postFinishRecording = const Duration(seconds: 10),
+    this.useSpeedFilter = false,
   });
 
   RacePhase get phase => _phase;
@@ -153,7 +161,7 @@ class RaceSession extends ChangeNotifier {
       course: StraightCourse(startPoint),
       checkpoints: checkpoints,
       startTime: _startTime!,
-      filter: DistanceFilter(),
+      filter: useSpeedFilter ? DistanceFilter() : null,
     );
   }
 
