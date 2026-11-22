@@ -131,15 +131,14 @@ class _ChartPainter extends CustomPainter {
     );
     final b = sections.boundaries;
     final n = sections.length;
-    // Distance fraction → screen x, with each section an equal-width column.
-    double x(double f) {
-      var i = 0;
-      while (i < n - 1 && f > b[i + 1]) {
-        i++;
-      }
-      final within = (f - b[i]) / (b[i + 1] - b[i]);
-      return plot.left + (i + within.clamp(0.0, 1.0)) / n * plot.width;
-    }
+    // Distance fraction → screen x. Each section is an equal-width column,
+    // so the axis is stretched; the stretch is a smooth monotone curve
+    // through the column edges (not straight pieces), so the speed line
+    // has no artificial kinks where column widths change.
+    final axis = PaceProfile('axis', [
+      for (var i = 1; i < n; i++) ProfilePoint(b[i], i / n),
+    ]);
+    double x(double f) => plot.left + axis.timeFractionAt(f) * plot.width;
 
     double y(double rel) {
       final f = (rel - minSpeed) / (maxSpeed - minSpeed);

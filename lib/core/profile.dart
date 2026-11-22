@@ -70,8 +70,20 @@ class PaceProfile {
         );
       }
     }
-    _tangents = _fritschCarlson(_nodes);
+    // Prefer a natural cubic spline: its speed curve is smooth through the
+    // key points (no cusps). If that would ever make time stand still or
+    // run backwards (extreme profiles), fall back to the Fritsch–Carlson
+    // monotone tangents, which always keep time moving forward.
+    final spline = _naturalSplineTangents(_nodes);
+    _smooth = _isIncreasing(_nodes, spline);
+    _tangents = _smooth ? spline : _fritschCarlson(_nodes);
   }
+
+  late final bool _smooth;
+
+  /// True if the smooth (natural spline) curve is in use; false if the
+  /// profile was extreme enough to need the monotone fallback.
+  bool get isSmooth => _smooth;
 
   /// Even pace from start to finish.
   factory PaceProfile.even() => PaceProfile('Even pace', const []);
@@ -134,6 +146,62 @@ class PaceProfile {
       kind: kind ?? this.kind,
     );
   }
+}
+
+/// Slopes of the natural cubic spline through [p] (second derivative zero
+/// at both ends). Used as Hermite tangents they reproduce the spline, whose
+/// first derivative (pace) is continuous and smooth at every node.
+List<double> _naturalSplineTangents(List<ProfilePoint> p) {
+  final n = p.length - 1; // intervals
+  final h = [for (var i = 0; i < n; i++) p[i + 1].distance - p[i].distance];
+  final secant = [
+    for (var i = 0; i < n; i++) (p[i + 1].time - p[i].time) / h[i],
+  ];
+  if (n == 1) return [secant[0], secant[0]];
+  // Solve the tridiagonal system for second derivatives m[1..n-1]
+  // (m[0] = m[n] = 0) with the Thomas algorithm.
+  final m = List<double>.filled(n + 1, 0);
+  final diag = List<double>.filled(n + 1, 0);
+  final rhs = List<double>.filled(n + 1, 0);
+  for (var i = 1; i < n; i++) {
+    diag[i] = 2 * (h[i - 1] + h[i]);
+    rhs[i] = 6 * (secant[i] - secant[i - 1]);
+  }
+  for (var i = 2; i < n; i++) {
+    final w = h[i - 1] / diag[i - 1];
+    diag[i] -= w * h[i - 1];
+    rhs[i] -= w * rhs[i - 1];
+  }
+  for (var i = n - 1; i >= 1; i--) {
+    m[i] = (rhs[i] - (i < n - 1 ? h[i] * m[i + 1] : 0)) / diag[i];
+  }
+  return [
+    for (var i = 0; i < n; i++) secant[i] - h[i] * (2 * m[i] + m[i + 1]) / 6,
+    secant[n - 1] + h[n - 1] * (m[n - 1] + 2 * m[n]) / 6,
+  ];
+}
+
+/// Whether the Hermite curve with these tangents keeps time strictly
+/// increasing: its slope (pace) is checked across every interval.
+bool _isIncreasing(List<ProfilePoint> p, List<double> tangents) {
+  for (var i = 0; i < p.length - 1; i++) {
+    final a = p[i], b = p[i + 1];
+    final h = b.distance - a.distance;
+    final secant = (b.time - a.time) / h;
+    for (var k = 0; k <= 40; k++) {
+      final t = k / 40;
+      final slope =
+          ((6 * t * t - 6 * t) * a.time +
+              (3 * t * t - 4 * t + 1) * h * tangents[i] +
+              (-6 * t * t + 6 * t) * b.time +
+              (3 * t * t - 2 * t) * h * tangents[i + 1]) /
+          h;
+      // Pace must stay positive, and not collapse to near zero (which
+      // would show as an absurd speed spike).
+      if (!(slope > 0.2 * secant)) return false;
+    }
+  }
+  return true;
 }
 
 /// Monotone cubic tangents (Fritsch & Carlson, 1980).

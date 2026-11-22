@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacemaker/core/profile.dart';
+import 'package:pacemaker/core/research_profiles.dart';
+import 'package:pacemaker/profiles/profile_store.dart';
 
 void main() {
   group('PaceProfile', () {
@@ -113,5 +115,42 @@ void main() {
       expect(plan.checkpointsEvery(150), [150, 300, 450, 500]);
       expect(plan.checkpointsEvery(500), [500]);
     });
+  });
+
+  test('built-in and study profiles have a smooth speed curve (no cusps)', () {
+    for (final d in [100.0, 200.0, 500.0, 1000.0]) {
+      for (final p in [
+        ...ProfileStore.builtInsFor(d),
+        ...ResearchProfiles.forDistance(d),
+      ]) {
+        expect(p.isSmooth, isTrue, reason: '${p.name} $d');
+        double speed(double f) {
+          const h = 1e-6;
+          return 2 * h / (p.timeFractionAt(f + h) - p.timeFractionAt(f - h));
+        }
+
+        // Speed's slope just left and right of each key point matches.
+        for (final k in p.keyPoints) {
+          const e = 1e-4;
+          final left = (speed(k.distance) - speed(k.distance - e)) / e;
+          final right = (speed(k.distance + e) - speed(k.distance)) / e;
+          expect(
+            (right - left).abs(),
+            lessThan(0.05 * (left.abs() + right.abs()) + 0.5),
+            reason: '${p.name} $d cusp at ${k.distance}',
+          );
+        }
+      }
+    }
+  });
+
+  test('extreme profiles fall back to the monotone curve', () {
+    final p = PaceProfile('extreme', const [
+      ProfilePoint(0.05, 0.01),
+      ProfilePoint(0.1, 0.6),
+      ProfilePoint(0.9, 0.62),
+      ProfilePoint(0.95, 0.99),
+    ]);
+    expect(p.isSmooth, isFalse);
   });
 }
