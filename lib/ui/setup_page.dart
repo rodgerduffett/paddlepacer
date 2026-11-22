@@ -4,7 +4,9 @@ import '../core/profile.dart';
 import '../location/gps_monitor.dart';
 import '../profiles/profile_store.dart';
 import 'profile_editor_page.dart';
+import 'gps_status_tile.dart';
 import 'race_page.dart';
+import 'ready_page.dart';
 import 'target_time_field.dart';
 
 /// Pick the event, target time and checkpoints, then start.
@@ -106,12 +108,10 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     v ? _gps.stop() : _gps.start();
   }
 
+  /// Opens the Ready screen: big START / Back buttons for use in the boat.
   Future<void> _start() async {
     final target = _targetTime;
     if (target == null) return;
-    // The race takes over the GPS (as a foreground service) while it runs.
-    if (!_simulate) await _gps.stop();
-    if (!mounted) return;
     final plan = RacePlan(
       profile: _profile,
       distanceM: _distance,
@@ -119,17 +119,17 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     );
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => RacePage(
+        builder: (_) => ReadyPage(
           plan: plan,
           checkpoints: plan.checkpointsEvery(_interval),
           countdown: Duration(seconds: _countdownS),
           simulation: _simulate
               ? SimulationSettings(paceFactor: _simPace, speed: _simSpeed)
               : null,
+          gps: _simulate ? null : _gps,
         ),
       ),
     );
-    if (mounted && !_simulate) _gps.start();
   }
 
   @override
@@ -230,7 +230,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
             value: _simulate,
             onChanged: GpsMonitor.platformSupported ? _setSimulate : null,
           ),
-          if (!_simulate) _GpsStatusTile(gps: _gps),
+          if (!_simulate) GpsStatusTile(gps: _gps),
           if (_simulate) ...[
             Text(
               'Athlete pace: ${_simPaceLabel(_simPace)}',
@@ -261,13 +261,12 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           ListenableBuilder(
             listenable: _gps,
             builder: (context, _) {
-              final canStart = targetValid && (_simulate || _gps.hasFix);
+              // GPS can still be finding a fix: the Ready screen waits for it.
+              final canStart = targetValid;
               return FilledButton.icon(
                 onPressed: canStart ? _start : null,
-                icon: const Icon(Icons.play_arrow),
-                label: Text(
-                  _simulate || _gps.hasFix ? 'Start' : 'Waiting for GPS…',
-                ),
+                icon: const Icon(Icons.kayaking),
+                label: Text('Ready to go'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(56),
                 ),
@@ -283,85 +282,5 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     final pct = ((f - 1) * 100).round();
     if (pct == 0) return 'on plan';
     return pct > 0 ? '$pct% slower' : '${-pct}% faster';
-  }
-}
-
-/// GPS readiness, with a way to fix permission or settings problems.
-class _GpsStatusTile extends StatelessWidget {
-  final GpsMonitor gps;
-
-  const _GpsStatusTile({required this.gps});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: gps,
-      builder: (context, _) {
-        final acc = gps.accuracyM;
-        final accText = acc == null ? '' : ' (±${acc.round()} m)';
-        final (
-          IconData icon,
-          Color colour,
-          String text,
-          String? action,
-        ) = switch (gps.status) {
-          GpsStatus.checking => (
-            Icons.gps_not_fixed,
-            Colors.grey,
-            'Checking GPS…',
-            null,
-          ),
-          GpsStatus.unsupported => (
-            Icons.gps_off,
-            Colors.grey,
-            'No GPS on this device',
-            null,
-          ),
-          GpsStatus.serviceDisabled => (
-            Icons.location_disabled,
-            Colors.red.shade700,
-            'Location is turned off',
-            'Settings',
-          ),
-          GpsStatus.permissionDenied => (
-            Icons.location_disabled,
-            Colors.red.shade700,
-            'Location permission needed',
-            'Allow',
-          ),
-          GpsStatus.permissionDeniedForever => (
-            Icons.location_disabled,
-            Colors.red.shade700,
-            'Location permission denied',
-            'Settings',
-          ),
-          GpsStatus.searching => (
-            Icons.gps_not_fixed,
-            Colors.amber.shade800,
-            acc == null ? 'Searching for GPS…' : 'Weak GPS$accText',
-            null,
-          ),
-          GpsStatus.ready => (
-            Icons.gps_fixed,
-            Colors.green.shade600,
-            'GPS ready$accText',
-            null,
-          ),
-        };
-        return ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(icon, color: colour),
-          title: Text(text),
-          trailing: action == null
-              ? null
-              : TextButton(
-                  onPressed: () => gps.status == GpsStatus.permissionDenied
-                      ? gps.start()
-                      : gps.openSettings(),
-                  child: Text(action),
-                ),
-        );
-      },
-    );
   }
 }

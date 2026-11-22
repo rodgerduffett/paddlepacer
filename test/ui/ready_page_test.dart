@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pacemaker/core/profile.dart';
+import 'package:pacemaker/location/gps_monitor.dart';
+import 'package:pacemaker/ui/race_page.dart';
+import 'package:pacemaker/ui/ready_page.dart';
+
+void main() {
+  final plan = RacePlan(
+    profile: PaceProfile.even(),
+    distanceM: 500,
+    targetTime: const Duration(seconds: 110),
+  );
+
+  Widget app(Widget page) => MaterialApp(
+    home: Builder(
+      builder: (context) => TextButton(
+        onPressed: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => page)),
+        child: const Text('open'),
+      ),
+    ),
+  );
+
+  testWidgets('simulation: big START is ready, Back returns', (tester) async {
+    await tester.pumpWidget(
+      app(
+        ReadyPage(
+          plan: plan,
+          checkpoints: plan.checkpointsEvery(100),
+          countdown: const Duration(seconds: 15),
+          simulation: const SimulationSettings(paceFactor: 1, speed: 4),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('START'), findsOneWidget);
+    expect(find.text('15 s countdown'), findsOneWidget);
+    expect(find.textContaining('500 m'), findsOneWidget);
+    final start = tester.widget<FilledButton>(
+      find.ancestor(of: find.text('START'), matching: find.byType(FilledButton)),
+    );
+    expect(start.onPressed, isNotNull);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('real GPS without a fix: START waits', (tester) async {
+    final gps = GpsMonitor(); // no GPS in the test environment
+    addTearDown(gps.dispose);
+    await tester.pumpWidget(
+      app(
+        ReadyPage(
+          plan: plan,
+          checkpoints: plan.checkpointsEvery(100),
+          countdown: const Duration(seconds: 15),
+          gps: gps,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('WAITING\nFOR GPS'), findsOneWidget);
+    final start = tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.text('WAITING\nFOR GPS'),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(start.onPressed, isNull);
+  });
+}

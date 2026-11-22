@@ -24,12 +24,17 @@ class RacePage extends StatefulWidget {
   final Duration countdown;
   final SimulationSettings? simulation;
 
+  /// Go back (returning the checkpoint results) automatically once a
+  /// finished run has been saved, i.e. after the post-finish recording.
+  final bool returnWhenDone;
+
   const RacePage({
     super.key,
     required this.plan,
     required this.checkpoints,
     required this.countdown,
     this.simulation,
+    this.returnWhenDone = false,
   });
 
   @override
@@ -81,6 +86,20 @@ class _RacePageState extends State<RacePage> {
         (p == RacePhase.finished && !_session.recordingAfterFinish) ||
         p == RacePhase.failed;
     if (done) _save();
+    if (widget.returnWhenDone &&
+        p == RacePhase.finished &&
+        !_session.recordingAfterFinish) {
+      _save().then((_) => _leave());
+    }
+  }
+
+  bool _left = false;
+
+  /// Pops once, returning this run's checkpoint results.
+  void _leave() {
+    if (_left || !mounted) return;
+    _left = true;
+    Navigator.of(context).pop(List.of(_session.results));
   }
 
   /// Saves the run once, whether finished, failed or abandoned mid-race.
@@ -205,27 +224,29 @@ class _RacePageState extends State<RacePage> {
             child: s.phase == RacePhase.finished || s.phase == RacePhase.failed
                 ? FilledButton(
                     onPressed: () async {
-                      final nav = Navigator.of(context);
                       s.stopRecording(); // triggers the save if still recording
                       await _save();
-                      nav.pop();
+                      _leave();
                     },
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(56),
+                      minimumSize: const Size.fromHeight(80),
+                      textStyle: theme.textTheme.headlineSmall,
                     ),
                     child: const Text('Done'),
                   )
                 : OutlinedButton(
                     onPressed: () async {
-                      final nav = Navigator.of(context);
                       await _save();
                       await s.cancel();
-                      nav.pop();
+                      _leave();
                     },
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(56),
+                      minimumSize: const Size.fromHeight(80),
+                      textStyle: theme.textTheme.headlineSmall,
                     ),
-                    child: const Text('Abandon'),
+                    child: Text(
+                      s.phase == RacePhase.countdown ? 'Cancel' : 'Abandon',
+                    ),
                   ),
           ),
         ),
