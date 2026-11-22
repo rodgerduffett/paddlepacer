@@ -2,28 +2,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacemaker/race/run_history.dart';
 import 'package:pacemaker/race/run_share.dart';
 
-RunSummary run(int minute, List<bool> onPace, {bool done = true}) =>
-    RunSummary(
-      fileName: 'r$minute.json',
-      startTime: DateTime(2026, 11, 22, 14, minute),
-      setId: 's',
-      simulated: false,
-      completed: done,
-      distanceM: 500,
-      target: const Duration(seconds: 110),
-      profileName: 'Generic sprint',
-      checkpointsM: const [100, 200, 300, 400, 500],
-      results: [
-        for (var i = 0; i < onPace.length; i++)
-          SavedCheckpoint(
-            100.0 * (i + 1),
-            Duration(seconds: 22 * (i + 1) + (onPace[i] ? 0 : 1)),
-            Duration(seconds: 22 * (i + 1)),
-            onPace[i],
-          ),
-      ],
-      headingDeg: null,
-    );
+RunSummary run(int minute, List<bool> onPace, {bool done = true}) => RunSummary(
+  fileName: 'r$minute.json',
+  startTime: DateTime(2026, 11, 22, 14, minute),
+  setId: 's',
+  simulated: false,
+  completed: done,
+  distanceM: 500,
+  target: const Duration(seconds: 110),
+  profileName: 'Generic sprint',
+  checkpointsM: const [100, 200, 300, 400, 500],
+  results: [
+    for (var i = 0; i < onPace.length; i++)
+      SavedCheckpoint(
+        100.0 * (i + 1),
+        Duration(seconds: 22 * (i + 1) + (onPace[i] ? 0 : 1)),
+        Duration(seconds: 22 * (i + 1)),
+        onPace[i],
+      ),
+  ],
+  headingDeg: null,
+);
 
 void main() {
   test('summarises runs with times, deltas and dots', () {

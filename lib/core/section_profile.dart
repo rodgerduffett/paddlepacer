@@ -115,6 +115,50 @@ class SectionProfile {
     return SectionProfile(boundaries, speeds);
   }
 
+  /// Builds a profile from a published velocity curve: [points] are
+  /// (distance m, relative speed) pairs, joined by straight lines and held
+  /// flat beyond their ends. The first 50m use the standing-start shape of
+  /// [genericSprint] (studies' first 50m figures are not usable: see
+  /// research_profiles.dart). Each section's speed is its time-weighted
+  /// (harmonic) mean over the curve, so section times match the curve.
+  factory SectionProfile.fromVelocityCurve(
+    double distanceM,
+    List<(double, double)> points,
+  ) {
+    final b = boundariesFor(distanceM);
+    final generic = SectionProfile.genericSprint(distanceM);
+    double v(double d) {
+      if (d <= points.first.$1) return points.first.$2;
+      for (var i = 1; i < points.length; i++) {
+        final (d1, v1) = points[i];
+        if (d <= d1) {
+          final (d0, v0) = points[i - 1];
+          return v0 + (v1 - v0) * (d - d0) / (d1 - d0);
+        }
+      }
+      return points.last.$2;
+    }
+
+    // Start sections keep the generic shape, rescaled so that the 25-50m
+    // section joins the curve's peak region smoothly.
+    final peak = v(points.first.$1);
+    final speeds = <double>[];
+    for (var i = 0; i < b.length - 1; i++) {
+      final a = b[i] * distanceM, c = b[i + 1] * distanceM;
+      if (c <= 50) {
+        speeds.add(generic.speeds[i] / generic.speeds[2] * peak * 0.95);
+        continue;
+      }
+      const steps = 400;
+      var time = 0.0;
+      for (var k = 0; k < steps; k++) {
+        time += (c - a) / steps / v(a + (c - a) * (k + 0.5) / steps);
+      }
+      speeds.add((c - a) / time);
+    }
+    return SectionProfile(b, speeds);
+  }
+
   int get length => speeds.length;
 
   /// Copy with section [index] set to relative speed [speed] (before

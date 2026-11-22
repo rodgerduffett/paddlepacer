@@ -21,7 +21,20 @@ void main() {
 
   test('starts with only the built-ins', () async {
     final all = await store.loadFor(500);
-    expect(all.map((p) => p.name), ['Generic sprint', 'Even pace']);
+    expect(all.map((p) => p.name), [
+      'Generic sprint',
+      "Women's K1 500 (study mean)",
+      'Even pace',
+    ]);
+    // Events without a study profile just get the two generic ones.
+    expect((await store.loadFor(200)).map((p) => p.name), [
+      'Generic sprint',
+      'Even pace',
+    ]);
+    expect(
+      (await store.loadFor(1000)).map((p) => p.name),
+      contains("Men's K1 1000 (study mean)"),
+    );
   });
 
   test('saves, reloads, replaces and deletes', () async {
@@ -73,6 +86,6 @@ void main() {
 
   test('survives a corrupt file', () async {
     await File('${dir.path}/profiles.json').writeAsString('not json');
-    expect(await store.loadFor(500), hasLength(2));
+    expect(await store.loadFor(500), hasLength(3));
   });
 }

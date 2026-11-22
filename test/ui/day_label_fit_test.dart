@@ -24,18 +24,20 @@ void main() {
     // that every label is very likely covered, checking for overflow each time.
     final seen = <String>{};
     for (var i = 0; i < 200 && seen.length < dayLabels.length; i++) {
-      await tester.pumpWidget(MaterialApp(
-        key: UniqueKey(),
-        home: ReadyPage(
-          plan: plan,
-          checkpoints: plan.checkpointsEvery(100),
-          countdown: const Duration(seconds: 15),
-          simulation: const SimulationSettings(paceFactor: 1, speed: 4),
-          setSignature: 's',
-          sets: RunSets(documents: () async => dir),
-          history: RunHistory(documents: () async => dir),
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: ReadyPage(
+            plan: plan,
+            checkpoints: plan.checkpointsEvery(100),
+            countdown: const Duration(seconds: 15),
+            simulation: const SimulationSettings(paceFactor: 1, speed: 4),
+            setSignature: 's',
+            sets: RunSets(documents: () async => dir),
+            history: RunHistory(documents: () async => dir),
+          ),
         ),
-      ));
+      );
       expect(tester.takeException(), isNull);
       final label = tester
           .widgetList<Text>(find.byType(Text))

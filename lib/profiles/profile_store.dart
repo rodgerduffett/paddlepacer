@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import '../core/profile.dart';
+import '../core/research_profiles.dart';
 import '../core/section_profile.dart';
 
 /// Stores the athlete's named pace profiles as JSON on the phone, alongside
@@ -24,11 +25,14 @@ class ProfileStore {
     SectionProfile.genericSprint(
       distanceM,
     ).toPaceProfile(genericSprintName, distanceM: distanceM),
+    ...ResearchProfiles.forDistance(distanceM),
     PaceProfile.even(),
   ];
 
   static bool isBuiltIn(String name) =>
-      name == genericSprintName || name == evenPaceName;
+      name == genericSprintName ||
+      name == evenPaceName ||
+      ResearchProfiles.names.contains(name);
 
   Future<File> _file() async => File('${(await _dir()).path}/profiles.json');
 
