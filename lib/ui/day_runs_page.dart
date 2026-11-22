@@ -5,6 +5,25 @@ import 'package:flutter/material.dart';
 import '../race/run_history.dart';
 import 'format.dart';
 
+/// Fun names for the day's runs, shown on the button and in the title.
+const dayLabels = [
+  'Streak',
+  'Glory',
+  'Flex',
+  'Misery',
+  'Pain',
+  'Grind',
+  'Hope',
+  'Loot',
+  'Burn',
+  'Agony',
+  'Darkness',
+  'Wall',
+  'Sweat',
+];
+
+String randomDayLabel() => dayLabels[math.Random().nextInt(dayLabels.length)];
+
 /// Today's runs, grouped into sets (newest first): one line per run with
 /// its time, ± target, direction and a dot per checkpoint.
 class DayRunsPage extends StatefulWidget {
@@ -16,11 +35,15 @@ class DayRunsPage extends StatefulWidget {
   /// If given, shows a "Start new set" action; returns the new set id.
   final Future<String> Function()? onStartNewSet;
 
+  /// One of [dayLabels]; the title reads e.g. "Today's glory".
+  final String label;
+
   const DayRunsPage({
     super.key,
     required this.history,
     this.currentSetId,
     this.onStartNewSet,
+    this.label = 'Glory',
   });
 
   @override
@@ -75,7 +98,7 @@ class _DayRunsPageState extends State<DayRunsPage> {
     final sets = _sets;
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Today's runs"),
+        title: Text("Today's ${widget.label.toLowerCase()}"),
         actions: [
           if (widget.onStartNewSet != null)
             TextButton.icon(

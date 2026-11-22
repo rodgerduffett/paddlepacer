@@ -16,6 +16,10 @@ import 'race_page.dart';
 /// with wet hands through a dry bag. Each run returns here with a summary,
 /// ready to go again (e.g. back the other way).
 ///
+/// With more than one rep it runs the set hands-free: after each rep the
+/// button turns amber and counts down the rest, then the next countdown and
+/// start beep happen by themselves.
+///
 /// Keeps the screen awake so it does not lock while paddling to the line.
 class ReadyPage extends StatefulWidget {
   final RacePlan plan;
@@ -32,6 +36,18 @@ class ReadyPage extends StatefulWidget {
   final RunSets sets;
   final RunHistory history;
 
+  /// Reps in the set (1 = single runs started by hand).
+  final int reps;
+
+  /// Rest from crossing the finish to the next start beep.
+  final Duration rest;
+
+  /// See [RaceSession.margin].
+  final Duration margin;
+
+  /// Must match the race's post-finish recording, which is part of the rest.
+  final Duration postFinishRecording;
+
   const ReadyPage({
     super.key,
     required this.plan,
@@ -42,6 +58,10 @@ class ReadyPage extends StatefulWidget {
     required this.setSignature,
     required this.sets,
     required this.history,
+    this.reps = 1,
+    this.rest = const Duration(minutes: 2),
+    this.margin = Duration.zero,
+    this.postFinishRecording = const Duration(seconds: 10),
   });
 
   @override
@@ -54,11 +74,36 @@ class _ReadyPageState extends State<ReadyPage> {
   int _runsHere = 0;
   String? _setId;
 
+  /// Reps completed in the current hands-free run-through.
+  int _repsDone = 0;
+  bool _setComplete = false;
+
+  /// When the next countdown starts by itself (null if not resting).
+  DateTime? _restEnd;
+  Timer? _restTimer;
+
+  /// Label for the button to the day's runs, picked fresh each visit.
+  final _dayLabel = randomDayLabel();
+
+  bool get _isSet => widget.reps > 1;
+  bool get _resting => _restEnd != null;
+  double get _speed => widget.simulation?.speed ?? 1;
+
+  Duration _scaled(Duration d) =>
+      Duration(microseconds: (d.inMicroseconds / _speed).round());
+
   @override
   void initState() {
     super.initState();
     _setWakelock(true);
     _loadSet();
+  }
+
+  @override
+  void dispose() {
+    _restTimer?.cancel();
+    _setWakelock(false);
+    super.dispose();
   }
 
   /// Finds the current set and how many runs it already has today.
@@ -79,18 +124,13 @@ class _ReadyPageState extends State<ReadyPage> {
           history: widget.history,
           currentSetId: _setId,
           onStartNewSet: () => widget.sets.startNew(widget.setSignature),
+          label: _dayLabel,
         ),
       ),
     );
     // A new set may have been started.
     await _loadSet();
     if (mounted && _runsInSet == 0) setState(() => _last = null);
-  }
-
-  @override
-  void dispose() {
-    _setWakelock(false);
-    super.dispose();
   }
 
   static void _setWakelock(bool on) {
@@ -100,11 +140,47 @@ class _ReadyPageState extends State<ReadyPage> {
     );
   }
 
-  Future<void> _go() async {
+  void _startRest() {
+    // The rest runs from the finish to the start beep. The post-finish
+    // recording has already used part of it, and the countdown is the last
+    // part, so wait for whatever is left before starting the countdown.
+    final wait = widget.rest - widget.postFinishRecording - widget.countdown;
+    _restEnd = DateTime.now().add(
+      _scaled(wait.isNegative ? Duration.zero : wait),
+    );
+    _restTimer?.cancel();
+    _restTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      final end = _restEnd;
+      if (end == null) return;
+      if (!DateTime.now().isBefore(end)) {
+        _go(auto: true);
+      } else {
+        setState(() {}); // update the rest display
+      }
+    });
+  }
+
+  void _stopRest() {
+    _restTimer?.cancel();
+    _restTimer = null;
+    _restEnd = null;
+  }
+
+  void _stopSet() => setState(() {
+    _stopRest();
+    _repsDone = 0;
+  });
+
+  Future<void> _go({bool auto = false}) async {
+    _stopRest();
+    if (!_isSet || _setComplete) {
+      _setComplete = false;
+      if (!auto) _repsDone = 0;
+    }
     final gps = widget.gps;
     if (gps != null) await gps.stop();
     if (!mounted) return;
-    final results = await Navigator.of(context).push<List<CheckpointResult>>(
+    final outcome = await Navigator.of(context).push<RunOutcome>(
       MaterialPageRoute(
         builder: (_) => RacePage(
           plan: widget.plan,
@@ -113,18 +189,33 @@ class _ReadyPageState extends State<ReadyPage> {
           simulation: widget.simulation,
           returnWhenDone: true,
           setId: _setId,
+          margin: widget.margin,
+          autoStarted: auto,
         ),
       ),
     );
     if (!mounted) return;
     if (gps != null) unawaited(gps.start());
-    if (results != null && results.isNotEmpty) {
-      setState(() {
+    final results = outcome?.results ?? const [];
+    setState(() {
+      if (results.isNotEmpty) {
         _last = results;
         _runsHere++;
-      });
-      await _loadSet(); // run number within the set, from the saved files
-    }
+      }
+      if (!_isSet) return;
+      if (outcome == null || !outcome.finished) {
+        _repsDone = 0; // abandoned: stop the hands-free sequence
+        return;
+      }
+      _repsDone++;
+      if (_repsDone >= widget.reps) {
+        _setComplete = true;
+        _repsDone = 0;
+      } else {
+        _startRest();
+      }
+    });
+    if (results.isNotEmpty) await _loadSet();
   }
 
   @override
@@ -141,12 +232,23 @@ class _ReadyPageState extends State<ReadyPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '${plan.distanceM.round()} m  ·  target '
-                '${formatRaceTime(plan.targetTime)}'
+                '${_isSet ? '${widget.reps} × ' : ''}${plan.distanceM.round()} m'
+                '  ·  target ${formatRaceTime(plan.targetTime)}'
                 '${widget.simulation != null ? '  ·  sim' : ''}',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge,
               ),
+              if (_isSet)
+                Text(
+                  _setComplete
+                      ? 'Set complete'
+                      : 'Rep ${_repsDone + 1} of ${widget.reps}'
+                            '  ·  rest ${_mmss(widget.rest)}',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: _setComplete ? FontWeight.w700 : null,
+                  ),
+                ),
               if (gps != null) GpsStatusTile(gps: gps, large: true),
               if (_last != null)
                 _LastRun(
@@ -157,12 +259,14 @@ class _ReadyPageState extends State<ReadyPage> {
                 ),
               const SizedBox(height: 12),
               Expanded(
-                child: gps == null
-                    ? _startButton(context, enabled: true)
+                child: _resting
+                    ? _restButton()
+                    : gps == null
+                    ? _startButton(enabled: true)
                     : ListenableBuilder(
                         listenable: gps,
                         builder: (context, _) =>
-                            _startButton(context, enabled: gps.hasFix),
+                            _startButton(enabled: gps.hasFix),
                       ),
               ),
               const SizedBox(height: 16),
@@ -172,23 +276,33 @@ class _ReadyPageState extends State<ReadyPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      flex: 3,
                       child: OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.arrow_back, size: 32),
-                        label: Text(
-                          _runsHere > 0 ? 'Done' : 'Back',
-                          style: theme.textTheme.headlineMedium,
+                        onPressed: _resting
+                            ? _stopSet
+                            : () => Navigator.of(context).pop(),
+                        icon: Icon(
+                          _resting ? Icons.stop : Icons.arrow_back,
+                          size: 32,
+                        ),
+                        label: _OneLine(
+                          _resting
+                              ? 'Stop set'
+                              : _runsHere > 0
+                              ? 'Done'
+                              : 'Back',
+                          style: theme.textTheme.headlineSmall,
                         ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      flex: 2,
                       child: OutlinedButton.icon(
                         onPressed: _openDay,
-                        icon: const Icon(Icons.list, size: 32),
-                        label: Text('Today', style: theme.textTheme.titleLarge),
+                        icon: const Icon(Icons.emoji_events, size: 32),
+                        label: _OneLine(
+                          _dayLabel,
+                          style: theme.textTheme.headlineSmall,
+                        ),
                       ),
                     ),
                   ],
@@ -201,11 +315,16 @@ class _ReadyPageState extends State<ReadyPage> {
     );
   }
 
-  Widget _startButton(BuildContext context, {required bool enabled}) {
+  Widget _bigButton({
+    required Color colour,
+    required VoidCallback? onPressed,
+    required String title,
+    String? subtitle,
+  }) {
     return FilledButton(
-      onPressed: enabled ? _go : null,
+      onPressed: onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: Colors.green.shade700,
+        backgroundColor: colour,
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
       ),
@@ -216,17 +335,19 @@ class _ReadyPageState extends State<ReadyPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                enabled ? 'START' : 'WAITING\nFOR GPS',
+                title,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 72,
                   fontWeight: FontWeight.w800,
                   height: 1.1,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
-              if (enabled)
+              if (subtitle != null)
                 Text(
-                  '${widget.countdown.inSeconds} s countdown',
+                  subtitle,
+                  textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 22),
                 ),
             ],
@@ -235,6 +356,53 @@ class _ReadyPageState extends State<ReadyPage> {
       ),
     );
   }
+
+  Widget _startButton({required bool enabled}) => _bigButton(
+    colour: Colors.green.shade700,
+    onPressed: enabled ? _go : null,
+    title: enabled ? 'START' : 'WAITING\nFOR GPS',
+    subtitle: enabled
+        ? _isSet && !_setComplete && _repsDone == 0
+              ? 'Rep 1 of ${widget.reps}  ·  ${widget.countdown.inSeconds} s countdown'
+              : '${widget.countdown.inSeconds} s countdown'
+        : null,
+  );
+
+  /// Amber while resting: shows time until the start beep; tap to start
+  /// the countdown now.
+  Widget _restButton() {
+    final left = _restEnd!.difference(DateTime.now());
+    // Time to the start beep, in race time (scaled back up in simulation).
+    final toGo =
+        Duration(microseconds: (left.inMicroseconds * _speed).round()) +
+        widget.countdown;
+    return _bigButton(
+      colour: Colors.amber.shade800,
+      onPressed: () => _go(auto: true),
+      title: 'REST\n${_mmss(toGo.isNegative ? Duration.zero : toGo)}',
+      subtitle:
+          'Rep ${_repsDone + 1} of ${widget.reps} next  ·  tap to start now',
+    );
+  }
+}
+
+/// Button text kept on one line, shrinking a little if space is tight.
+class _OneLine extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+
+  const _OneLine(this.text, {this.style});
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(text, maxLines: 1, softWrap: false, style: style),
+  );
+}
+
+String _mmss(Duration d) {
+  final s = (d.inMilliseconds / 1000).ceil();
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
 
 /// Summary of the previous run: finish time, ± target, a dot per checkpoint.

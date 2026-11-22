@@ -9,17 +9,23 @@ class CheckpointResult {
   final Duration actual;
   final Duration expected;
 
+  /// How far behind plan still counts as on pace, so GPS wobble of a few
+  /// tenths does not flip the tone.
+  final Duration margin;
+
   const CheckpointResult({
     required this.distanceM,
     required this.actual,
     required this.expected,
+    this.margin = Duration.zero,
   });
 
   /// Positive = behind plan, negative = ahead.
   Duration get delta => actual - expected;
 
-  /// Ahead or on pace → chime. Behind → warning beeps.
-  bool get onPace => actual <= expected;
+  /// Ahead, on pace, or behind by no more than [margin] → chime. Further
+  /// behind → warning beeps.
+  bool get onPace => actual <= expected + margin;
 
   @override
   String toString() =>
@@ -65,6 +71,9 @@ class RaceTracker {
   final DateTime startTime;
   final DistanceFilter? filter;
 
+  /// See [CheckpointResult.margin].
+  final Duration margin;
+
   final List<CheckpointResult> results = [];
   final List<TrackSample> samples = [];
 
@@ -78,6 +87,7 @@ class RaceTracker {
     required this.checkpoints,
     required this.startTime,
     this.filter,
+    this.margin = Duration.zero,
   }) {
     for (var i = 1; i < checkpoints.length; i++) {
       if (checkpoints[i] <= checkpoints[i - 1]) {
@@ -136,6 +146,7 @@ class RaceTracker {
         distanceM: cp,
         actual: actual,
         expected: plan.expectedTimeAt(cp),
+        margin: margin,
       );
       results.add(result);
       crossed.add(result);

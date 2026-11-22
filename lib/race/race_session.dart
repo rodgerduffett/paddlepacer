@@ -49,6 +49,13 @@ class RaceSession extends ChangeNotifier {
   /// the estimate lag at the start and overshoot after stopping.
   final bool useSpeedFilter;
 
+  /// How far behind plan still counts as on pace.
+  final Duration margin;
+
+  /// Tick at the very start of the countdown too: when the countdown
+  /// starts by itself (sets), the athlete needs to hear that it has begun.
+  final bool announceCountdown;
+
   RacePhase _phase = RacePhase.idle;
   String? _error;
   DateTime? _countdownEnd;
@@ -73,6 +80,8 @@ class RaceSession extends ChangeNotifier {
     this.startAveragingWindow = const Duration(seconds: 5),
     this.postFinishRecording = const Duration(seconds: 10),
     this.useSpeedFilter = false,
+    this.margin = Duration.zero,
+    this.announceCountdown = false,
   });
 
   RacePhase get phase => _phase;
@@ -100,6 +109,7 @@ class RaceSession extends ChangeNotifier {
       fixes: List.of(_allFixes),
       samples: List.of(samples),
       setId: setId,
+      margin: margin,
     );
   }
 
@@ -127,6 +137,7 @@ class RaceSession extends ChangeNotifier {
     _countdownEnd = clock.now().add(countdown);
     _sub = source.start().listen(_onFix, onError: _fail);
 
+    if (announceCountdown) sounds.tick();
     for (final before in countdownTicks) {
       final at = countdown - before;
       if (!at.isNegative) _timers.add(clock.timer(at, sounds.tick));
@@ -163,6 +174,7 @@ class RaceSession extends ChangeNotifier {
       checkpoints: checkpoints,
       startTime: _startTime!,
       filter: useSpeedFilter ? DistanceFilter() : null,
+      margin: margin,
     );
   }
 

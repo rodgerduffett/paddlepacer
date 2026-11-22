@@ -141,4 +141,27 @@ void main() {
     expect(t.samples.first.elapsed, const Duration(seconds: 1));
     expect(t.samples.first.distanceM, closeTo(6.27, 0.01)); // √(5.5² + 3²)
   });
+
+  test('margin: slightly behind still counts as on pace', () {
+    const r = CheckpointResult(
+      distanceM: 100,
+      actual: Duration(milliseconds: 20250),
+      expected: Duration(seconds: 20),
+      margin: Duration(milliseconds: 300),
+    );
+    expect(r.onPace, isTrue);
+    const r2 = CheckpointResult(
+      distanceM: 100,
+      actual: Duration(milliseconds: 20350),
+      expected: Duration(seconds: 20),
+      margin: Duration(milliseconds: 300),
+    );
+    expect(r2.onPace, isFalse);
+    const noMargin = CheckpointResult(
+      distanceM: 100,
+      actual: Duration(milliseconds: 20050),
+      expected: Duration(seconds: 20),
+    );
+    expect(noMargin.onPace, isFalse);
+  });
 }

@@ -10,6 +10,16 @@ import '../location/simulated_fix_source.dart';
 import '../race/race_session.dart';
 import 'format.dart';
 
+/// What a run returns to the Ready screen.
+class RunOutcome {
+  final List<CheckpointResult> results;
+
+  /// True if the run reached the finish (not abandoned or failed).
+  final bool finished;
+
+  const RunOutcome(this.results, {required this.finished});
+}
+
 class SimulationSettings {
   final double paceFactor;
   final double speed;
@@ -31,6 +41,12 @@ class RacePage extends StatefulWidget {
   /// Set this run belongs to (see RunSets).
   final String? setId;
 
+  /// See [RaceSession.margin].
+  final Duration margin;
+
+  /// Started automatically (sets): tick at the start of the countdown.
+  final bool autoStarted;
+
   const RacePage({
     super.key,
     required this.plan,
@@ -39,6 +55,8 @@ class RacePage extends StatefulWidget {
     this.simulation,
     this.returnWhenDone = false,
     this.setId,
+    this.margin = Duration.zero,
+    this.autoStarted = false,
   });
 
   @override
@@ -77,6 +95,8 @@ class _RacePageState extends State<RacePage> {
       sounds: _sounds,
       clock: clock,
       countdown: widget.countdown,
+      margin: widget.margin,
+      announceCountdown: widget.autoStarted,
     );
     _session.addListener(_onSessionChanged);
     _sounds.load().then((_) {
@@ -103,7 +123,12 @@ class _RacePageState extends State<RacePage> {
   void _leave() {
     if (_left || !mounted) return;
     _left = true;
-    Navigator.of(context).pop(List.of(_session.results));
+    Navigator.of(context).pop(
+      RunOutcome(
+        List.of(_session.results),
+        finished: _session.phase == RacePhase.finished,
+      ),
+    );
   }
 
   /// Saves the run once, whether finished, failed or abandoned mid-race.
@@ -276,7 +301,8 @@ class _RacePageState extends State<RacePage> {
     }
   }
 
-  static final _red = Colors.red.shade700;
+  // A strong, pure red so the countdown cannot be mistaken for amber.
+  static const _red = Color(0xFFE00000);
   static final _green = Colors.green.shade600;
   static final _amber = Colors.amber.shade800;
 

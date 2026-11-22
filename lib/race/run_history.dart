@@ -165,9 +165,13 @@ class RunSets {
     required String profileName,
     required double intervalM,
     required bool simulated,
+    Duration margin = Duration.zero,
+    int reps = 1,
+    Duration rest = Duration.zero,
   }) =>
       '${distanceM.round()}|${target.inMilliseconds}|$profileName|'
-      '${intervalM.round()}|${simulated ? 'sim' : 'gps'}';
+      '${intervalM.round()}|${simulated ? 'sim' : 'gps'}|'
+      '${margin.inMilliseconds}|$reps|${reps > 1 ? rest.inSeconds : 0}';
 
   Future<File> _file() async =>
       File('${(await _docs()).path}/current_set.json');

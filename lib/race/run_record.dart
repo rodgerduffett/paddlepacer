@@ -22,6 +22,9 @@ class RunRecord {
 
   /// Groups runs done with the same settings in one session.
   final String? setId;
+
+  /// How far behind plan still counted as on pace.
+  final Duration margin;
   final List<CheckpointResult> results;
   final List<GpsFix> fixes;
   final List<TrackSample> samples;
@@ -37,6 +40,7 @@ class RunRecord {
     required this.fixes,
     required this.samples,
     this.setId,
+    this.margin = Duration.zero,
   });
 
   int _ms(DateTime t) => t.difference(startTime).inMilliseconds;
@@ -50,6 +54,7 @@ class RunRecord {
     'plan': {
       'distanceM': plan.distanceM,
       'targetMs': plan.targetTime.inMilliseconds,
+      'marginMs': margin.inMilliseconds,
       'profile': {
         'name': plan.profile.name,
         'distanceM': plan.profile.distanceM,

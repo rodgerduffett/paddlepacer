@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:pacemaker/location/gps_monitor.dart';
 import 'package:pacemaker/race/run_history.dart';
+import 'package:pacemaker/ui/day_runs_page.dart';
 import 'package:pacemaker/ui/race_page.dart';
 import 'package:pacemaker/ui/ready_page.dart';
 
@@ -31,6 +32,10 @@ void main() {
   );
 
   testWidgets('simulation: big START is ready, Back returns', (tester) async {
+    // Galaxy A16-sized screen: the bottom buttons must fit on one line.
+    tester.view.physicalSize = const Size(412, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       app(
         ReadyPage(
@@ -57,6 +62,12 @@ void main() {
       ),
     );
     expect(start.onPressed, isNotNull);
+
+    final dayLabel = find.byWidgetPredicate(
+      (w) => w is Text && dayLabels.contains(w.data),
+    );
+    expect(dayLabel, findsOneWidget);
+    expect(tester.takeException(), isNull); // no overflow
 
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();

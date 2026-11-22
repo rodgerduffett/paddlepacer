@@ -46,6 +46,15 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   Duration? _targetTime = _defaultTargets[500.0]!;
   int _countdownS = 15;
 
+  /// Behind by more than this counts as behind (tenths of a second).
+  int _marginTenths = 3;
+
+  /// Set: reps and rest (from finish to the next start beep).
+  int _reps = 1;
+  Duration _rest = const Duration(minutes: 2);
+
+  Duration get _margin => Duration(milliseconds: _marginTenths * 100);
+
   final _store = ProfileStore();
   final _history = RunHistory();
   final _sets = RunSets();
@@ -119,6 +128,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     profileName: _profile.name,
     intervalM: _interval,
     simulated: _simulate,
+    margin: _margin,
+    reps: _reps,
+    rest: _rest,
   );
 
   void _openDay() {
@@ -130,6 +142,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           onStartNewSet: target == null
               ? null
               : () => _sets.startNew(_signature(target)),
+          label: randomDayLabel(),
         ),
       ),
     );
@@ -157,6 +170,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           setSignature: _signature(target),
           sets: _sets,
           history: _history,
+          reps: _reps,
+          rest: _rest,
+          margin: _margin,
         ),
       ),
     );
@@ -173,7 +189,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           IconButton(
             onPressed: _openDay,
             icon: const Icon(Icons.list),
-            tooltip: "Today's runs",
+            tooltip: "Today's glory",
           ),
         ],
       ),
@@ -261,6 +277,50 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
             label: '$_countdownS s',
             onChanged: (v) => setState(() => _countdownS = v.round()),
           ),
+          Text(
+            'On-pace margin: ${(_marginTenths / 10).toStringAsFixed(1)} s',
+            style: theme.textTheme.titleMedium,
+          ),
+          Text(
+            'Up to this far behind plan still sounds the on-pace chime, so '
+            'GPS wobble does not flip the tone.',
+            style: theme.textTheme.bodySmall,
+          ),
+          Slider(
+            value: _marginTenths.toDouble(),
+            min: 0,
+            max: 10,
+            divisions: 10,
+            label: '${(_marginTenths / 10).toStringAsFixed(1)} s',
+            onChanged: (v) => setState(() => _marginTenths = v.round()),
+          ),
+          const Divider(height: 32),
+          Text('Set', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          _Stepper(
+            label: 'Reps',
+            value: _reps == 1 ? '1 (single runs)' : '$_reps',
+            onMinus: _reps > 1 ? () => setState(() => _reps--) : null,
+            onPlus: _reps < 20 ? () => setState(() => _reps++) : null,
+          ),
+          if (_reps > 1) ...[
+            _Stepper(
+              label: 'Rest',
+              value:
+                  '${_rest.inMinutes}:${(_rest.inSeconds % 60).toString().padLeft(2, '0')}',
+              onMinus: _rest > const Duration(seconds: 30)
+                  ? () => setState(() => _rest -= const Duration(seconds: 15))
+                  : null,
+              onPlus: _rest < const Duration(minutes: 10)
+                  ? () => setState(() => _rest += const Duration(seconds: 15))
+                  : null,
+            ),
+            Text(
+              'From crossing the finish to the next start beep. After each '
+              'rep the countdown and start happen by themselves.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
           const Divider(height: 32),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -321,5 +381,51 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     final pct = ((f - 1) * 100).round();
     if (pct == 0) return 'on plan';
     return pct > 0 ? '$pct% slower' : '${-pct}% faster';
+  }
+}
+
+/// A labelled value with large − / + buttons.
+class _Stepper extends StatelessWidget {
+  final String label;
+  final String value;
+  final VoidCallback? onMinus;
+  final VoidCallback? onPlus;
+
+  const _Stepper({
+    required this.label,
+    required this.value,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 56,
+            child: Text(label, style: theme.textTheme.bodyLarge),
+          ),
+          IconButton.filledTonal(
+            onPressed: onMinus,
+            icon: const Icon(Icons.remove),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge,
+            ),
+          ),
+          IconButton.filledTonal(
+            onPressed: onPlus,
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
+    );
   }
 }

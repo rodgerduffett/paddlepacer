@@ -168,6 +168,58 @@ void main() {
     });
   });
 
+  test('auto-started countdown also ticks at its start', () {
+    fakeAsync((fake) {
+      final clock = FakeClock(fake, origin);
+      final sounds = RecordingSounds(clock, origin);
+      final session = RaceSession(
+        plan: plan,
+        checkpoints: plan.checkpointsEvery(100),
+        source: SimulatedFixSource(plan: plan, clock: clock, seed: 1),
+        sounds: sounds,
+        clock: clock,
+        announceCountdown: true,
+      );
+      session.start();
+      fake.elapse(const Duration(seconds: 16));
+      expect(sounds.played.take(4).toList(), [
+        (Duration.zero, 'tick'),
+        (const Duration(seconds: 11), 'tick'),
+        (const Duration(seconds: 13), 'tick'),
+        (const Duration(seconds: 15), 'go'),
+      ]);
+      session.cancel();
+    });
+  });
+
+  test('margin is applied to checkpoint results', () {
+    late RaceSession session;
+    fakeAsync((fake) {
+      final clock = FakeClock(fake, origin);
+      session = RaceSession(
+        plan: plan,
+        checkpoints: plan.checkpointsEvery(100),
+        // 0.5% slow: well under a 1s margin at every checkpoint.
+        source: SimulatedFixSource(
+          plan: plan,
+          clock: clock,
+          paceFactor: 1.005,
+          gpsNoiseM: 0,
+          speedNoiseMps: 0,
+          seed: 1,
+        ),
+        sounds: RecordingSounds(clock, origin),
+        clock: clock,
+        margin: const Duration(seconds: 1),
+      );
+      session.start();
+      fake.elapse(const Duration(minutes: 3));
+    });
+    expect(session.results, hasLength(5));
+    expect(session.results.every((r) => r.onPace), isTrue);
+    expect(session.results.every((r) => r.delta > Duration.zero), isTrue);
+  });
+
   test('cancel stops everything', () {
     fakeAsync((fake) {
       final clock = FakeClock(fake, origin);
