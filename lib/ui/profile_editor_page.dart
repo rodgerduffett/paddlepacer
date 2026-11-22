@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/profile.dart';
 import '../core/section_profile.dart';
 import '../profiles/profile_store.dart';
+import '../settings/app_settings.dart';
+import 'send_profile_page.dart';
 import 'format.dart';
 import 'profile_chart.dart';
 
@@ -81,10 +83,15 @@ class _ProfileEditorPageState extends State<ProfileEditorPage> {
 
   Future<void> _save() async {
     if (_nameError != null) return;
-    final profile = _sections.toPaceProfile(
-      _name.text.trim(),
-      distanceM: widget.distanceM,
-    );
+    // Keeps the target it was edited against, and where it came from.
+    final profile = _sections
+        .toPaceProfile(_name.text.trim(), distanceM: widget.distanceM)
+        .copyWith(
+          targetTime: widget.targetTime,
+          author: widget.initial.author,
+          note: widget.initial.note,
+          kind: widget.initial.kind,
+        );
     final nav = Navigator.of(context);
     final oldName = widget.initial.name;
     await widget.store.save(profile);
@@ -93,6 +100,22 @@ class _ProfileEditorPageState extends State<ProfileEditorPage> {
       await widget.store.delete(oldName, distanceM: widget.initial.distanceM);
     }
     nav.pop(profile);
+  }
+
+  /// Send the profile as it is now, with the target it's being edited for.
+  void _send() {
+    final name = _name.text.trim().isEmpty
+        ? widget.initial.name
+        : _name.text.trim();
+    final profile = _sections
+        .toPaceProfile(name, distanceM: widget.distanceM)
+        .copyWith(targetTime: widget.targetTime, kind: widget.initial.kind);
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            SendProfilePage(profile: profile, settings: AppSettings()),
+      ),
+    );
   }
 
   Future<void> _delete() async {
@@ -161,6 +184,11 @@ class _ProfileEditorPageState extends State<ProfileEditorPage> {
         appBar: AppBar(
           title: const Text('Pace profile'),
           actions: [
+            IconButton(
+              onPressed: _send,
+              icon: const Icon(Icons.send),
+              tooltip: 'Send as pace plan or challenge',
+            ),
             PopupMenuButton<String>(
               onSelected: (v) {
                 switch (v) {

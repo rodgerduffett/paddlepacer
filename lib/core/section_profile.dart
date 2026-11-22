@@ -172,6 +172,66 @@ class SectionProfile {
     return SectionProfile(b, speeds);
   }
 
+  /// Builds a profile from race splits, e.g. the 250 m splits in a
+  /// championship result: [splits] are (distance m, cumulative time),
+  /// ending at the finish. Between splits the pace is taken as even. The
+  /// first split contains the standing start, so its time is spread using
+  /// the generic start shape rather than evenly.
+  ///
+  /// Returns the profile and the finish time. Throws [ArgumentError] if
+  /// the splits are not increasing or do not end at [distanceM].
+  static (PaceProfile, Duration) fromSplits(
+    double distanceM,
+    List<(double, Duration)> splits, {
+    required String name,
+  }) {
+    if (splits.isEmpty || (splits.last.$1 - distanceM).abs() > 0.5) {
+      throw ArgumentError('The last split must be at the finish');
+    }
+    for (var i = 0; i < splits.length; i++) {
+      final (d, t) = splits[i];
+      final (pd, pt) = i == 0 ? (0.0, Duration.zero) : splits[i - 1];
+      if (d <= pd || t <= pt) {
+        throw ArgumentError('Splits must increase in distance and time');
+      }
+    }
+    final total = splits.last.$2.inMicroseconds / 1e6;
+    final generic = SectionProfile.genericSprint(
+      distanceM,
+    ).toPaceProfile('generic');
+    final (d1, t1d) = splits.first;
+    final t1 = t1d.inMicroseconds / 1e6;
+    final g1 = generic.timeFractionAt(d1 / distanceM);
+
+    double timeAt(double x) {
+      if (x <= d1) return t1 * generic.timeFractionAt(x / distanceM) / g1;
+      for (var i = 1; i < splits.length; i++) {
+        final (db, tb) = splits[i];
+        if (x <= db) {
+          final (da, ta) = splits[i - 1];
+          final a = ta.inMicroseconds / 1e6, b = tb.inMicroseconds / 1e6;
+          return a + (b - a) * (x - da) / (db - da);
+        }
+      }
+      return total;
+    }
+
+    final b = boundariesFor(distanceM);
+    final points = <ProfilePoint>[
+      for (var i = 1; i < b.length - 1; i++)
+        ProfilePoint(b[i], timeAt(b[i] * distanceM) / total),
+    ];
+    return (
+      PaceProfile(
+        name,
+        points,
+        distanceM: distanceM,
+        targetTime: splits.last.$2,
+      ),
+      splits.last.$2,
+    );
+  }
+
   int get length => speeds.length;
 
   /// Copy with section [index] set to relative speed [speed] (before

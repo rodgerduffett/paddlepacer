@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../core/profile.dart';
 import '../race/personal_bests.dart';
+import '../settings/app_settings.dart';
+import 'send_profile_page.dart';
 import 'format.dart';
 
 /// Lists personal bests per distance, with reset controls (e.g. to clear
@@ -64,6 +67,21 @@ class _PersonalBestsPageState extends State<PersonalBestsPage> {
     await _load();
   }
 
+  void _challenge(PersonalBest pb) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SendProfilePage(
+          profile: pb.toProfile().copyWith(
+            name: 'PB ${pb.distanceM.round()} m ${formatRaceTime(pb.time)}',
+            targetTime: pb.time,
+            kind: PaceProfile.kindChallenge,
+          ),
+          settings: AppSettings(),
+        ),
+      ),
+    );
+  }
+
   Future<void> _resetAll() async {
     final ok = await _confirm(
       'Reset all personal bests?',
@@ -103,9 +121,19 @@ class _PersonalBestsPageState extends State<PersonalBestsPage> {
                         style: theme.textTheme.titleMedium,
                       ),
                       subtitle: Text(_date(pb.achieved)),
-                      trailing: TextButton(
-                        onPressed: () => _reset(pb),
-                        child: const Text('Reset'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            onPressed: () => _challenge(pb),
+                            icon: const Icon(Icons.sports_score),
+                            tooltip: 'Send as a challenge',
+                          ),
+                          TextButton(
+                            onPressed: () => _reset(pb),
+                            child: const Text('Reset'),
+                          ),
+                        ],
                       ),
                     ),
                   ),

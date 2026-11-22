@@ -1,0 +1,40 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+/// Small app-wide settings kept in settings.json.
+class AppSettings {
+  final Future<Directory> Function() _docs;
+
+  AppSettings({Future<Directory> Function()? documents})
+    : _docs = documents ?? getApplicationDocumentsDirectory;
+
+  Future<File> _file() async => File('${(await _docs()).path}/settings.json');
+
+  Future<Map<String, dynamic>> _read() async {
+    final f = await _file();
+    if (!await f.exists()) return {};
+    try {
+      return jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _set(String key, Object? value) async {
+    final all = await _read()
+      ..[key] = value;
+    final f = await _file();
+    await f.parent.create(recursive: true);
+    await f.writeAsString(jsonEncode(all));
+  }
+
+  /// The athlete's or coach's name, shown on profiles they share.
+  Future<String?> yourName() async {
+    final n = (await _read())['name'] as String?;
+    return n == null || n.trim().isEmpty ? null : n.trim();
+  }
+
+  Future<void> setYourName(String name) => _set('name', name.trim());
+}

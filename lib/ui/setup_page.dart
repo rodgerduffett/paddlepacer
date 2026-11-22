@@ -4,12 +4,15 @@ import '../core/profile.dart';
 import '../location/gps_monitor.dart';
 import '../profiles/profile_store.dart';
 import '../race/personal_bests.dart';
+import '../sharing/incoming_files.dart';
 import '../race/run_history.dart';
 import 'day_runs_page.dart';
 import 'profile_editor_page.dart';
 import 'format.dart';
 import 'gps_status_tile.dart';
 import 'personal_bests_page.dart';
+import 'profile_message.dart';
+import 'splits_profile_page.dart';
 import 'race_page.dart';
 import 'ready_page.dart';
 import 'target_time_field.dart';
@@ -85,16 +88,49 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     if (!_simulate) _gps.start();
     _loadProfiles();
     _loadPb();
+    profileToUse.addListener(_useImported);
   }
 
-  Future<void> _loadProfiles({String? select}) async {
+  /// [select]: name to select; [applyTarget]: also take the selected
+  /// profile's own target time, if it has one.
+  Future<void> _loadProfiles({String? select, bool applyTarget = false}) async {
     final all = await _store.loadFor(_distance);
     if (!mounted) return;
     final want = select ?? _profile.name;
     setState(() {
       _profiles = all;
       _profile = all.firstWhere((p) => p.name == want, orElse: () => all.first);
+      if (applyTarget) _applyProfileTarget();
     });
+  }
+
+  /// A profile made for a target time (e.g. a coach's plan) fills it in;
+  /// it stays editable.
+  void _applyProfileTarget() {
+    final t = _profile.targetTime;
+    if (t == null) return;
+    _targetValue = t;
+    _targetTime = t;
+  }
+
+  /// A received pace plan or challenge to use now: switch to its event and
+  /// select it, with its target time.
+  void _useImported() {
+    final p = profileToUse.value;
+    if (p == null) return;
+    profileToUse.value = null;
+    final d = p.distanceM;
+    if (d != null && _events.contains(d)) {
+      setState(() {
+        _distance = d;
+        if (!_intervals.contains(_interval)) {
+          _interval = _defaultIntervals[_distance]!;
+        }
+        _chasePb = false;
+      });
+      _loadPb();
+    }
+    _loadProfiles(select: p.name, applyTarget: true);
   }
 
   Future<void> _loadPb() async {
@@ -108,6 +144,17 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       context,
     ).push(MaterialPageRoute(builder: (_) => PersonalBestsPage(store: _pbs)));
     await _loadPb();
+  }
+
+  Future<void> _fromSplits() async {
+    final saved = await Navigator.of(context).push<PaceProfile>(
+      MaterialPageRoute(
+        builder: (_) => SplitsProfilePage(distanceM: _distance, store: _store),
+      ),
+    );
+    if (saved != null) {
+      await _loadProfiles(select: saved.name, applyTarget: true);
+    }
   }
 
   Future<void> _editProfile() async {
@@ -135,6 +182,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    profileToUse.removeListener(_useImported);
     _gps.dispose();
     super.dispose();
   }
@@ -305,13 +353,21 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                             for (final p in _profiles)
                               DropdownMenuItem(
                                 value: p.name,
-                                child: Text(p.name),
+                                child: Text(
+                                  '${switch (p.kind) {
+                                    PaceProfile.kindPlan => '📋 ',
+                                    PaceProfile.kindChallenge => '🎯 ',
+                                    _ => '',
+                                  }}${p.name}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                           ],
                           onChanged: (name) => setState(() {
                             _profile = _profiles.firstWhere(
                               (p) => p.name == name,
                             );
+                            _applyProfileTarget();
                           }),
                         ),
                       ),
@@ -327,6 +383,16 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               ),
             ),
           ),
+          if (!_chasing) ProfileMessage(profile: _profile),
+          if (!_chasing)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _fromSplits,
+                icon: const Icon(Icons.format_list_numbered),
+                label: const Text('Make a profile from race splits'),
+              ),
+            ),
           const SizedBox(height: 24),
           Text('Feedback every', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),

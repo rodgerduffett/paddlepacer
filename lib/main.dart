@@ -1,7 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'profiles/profile_store.dart';
+import 'sharing/incoming_files.dart';
+import 'sharing/profile_file.dart';
+import 'ui/import_profile_page.dart';
 import 'ui/setup_page.dart';
+
+final _navigatorKey = GlobalKey<NavigatorState>();
+final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,15 +32,55 @@ class PacemakerApp extends StatefulWidget {
 
 class _PacemakerAppState extends State<PacemakerApp>
     with WidgetsBindingObserver {
+  final _incoming = IncomingFiles();
+  StreamSubscription<String>? _sub;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _sub = _incoming.files.listen(_openShared);
+    _incoming.takeInitial().then((text) {
+      if (text != null) _openShared(text);
+    });
+  }
+
+  /// A file was opened with Pacemaker: if it is a shared profile, show it.
+  Future<void> _openShared(String text) async {
+    final profile = ProfileFile.decode(text);
+    if (profile == null) {
+      _messengerKey.currentState?.showSnackBar(
+        const SnackBar(
+          content: Text('That file is not a Pacemaker pace plan or challenge'),
+        ),
+      );
+      return;
+    }
+    // Wait for the first frame if the app is only just starting.
+    await WidgetsBinding.instance.endOfFrame;
+    final nav = _navigatorKey.currentState;
+    if (nav == null) return;
+    final result = await nav.push<ImportResult>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ImportProfilePage(profile: profile, store: ProfileStore()),
+      ),
+    );
+    if (result == null) return;
+    if (result.useNow) {
+      nav.popUntil((r) => r.isFirst);
+      profileToUse.value = result.saved;
+    } else {
+      _messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text('Saved "${result.saved.name}"')),
+      );
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _sub?.cancel();
     super.dispose();
   }
 
@@ -45,6 +94,8 @@ class _PacemakerAppState extends State<PacemakerApp>
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
+      scaffoldMessengerKey: _messengerKey,
       title: 'Pacemaker',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),

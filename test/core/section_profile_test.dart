@@ -88,4 +88,42 @@ void main() {
     expect(() => SectionProfile([0, 1], [1, 1]), throwsArgumentError);
     expect(() => SectionProfile([0, 1], [0]), throwsArgumentError);
   });
+
+  group('fromSplits', () {
+    test('matches the split times and keeps the race time as target', () {
+      final (p, finish) = SectionProfile.fromSplits(500, const [
+        (250.0, Duration(milliseconds: 52300)),
+        (500.0, Duration(milliseconds: 107800)),
+      ], name: 'WC final');
+      expect(finish, const Duration(milliseconds: 107800));
+      expect(p.targetTime, finish);
+      expect(p.distanceM, 500);
+      // At the 250 m split the profile has used 52.3 of 107.8 s.
+      expect(p.timeFractionAt(0.5), closeTo(52.3 / 107.8, 0.002));
+      // The start is a standing start, not even pace.
+      final s = SectionProfile.fromPaceProfile(
+        p,
+        SectionProfile.boundariesFor(500),
+      );
+      expect(s.speeds.first, lessThan(0.7));
+      // Second half slower than first (52.3 vs 55.5 s) shows in the shape.
+      expect(s.speeds.last, lessThan(s.speeds[3]));
+    });
+
+    test('rejects bad splits', () {
+      expect(
+        () => SectionProfile.fromSplits(500, const [
+          (250.0, Duration(seconds: 50)),
+        ], name: 'x'),
+        throwsArgumentError,
+      );
+      expect(
+        () => SectionProfile.fromSplits(500, const [
+          (250.0, Duration(seconds: 60)),
+          (500.0, Duration(seconds: 55)),
+        ], name: 'x'),
+        throwsArgumentError,
+      );
+    });
+  });
 }

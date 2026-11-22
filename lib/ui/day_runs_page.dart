@@ -1,8 +1,14 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/profile.dart';
+import '../race/personal_bests.dart';
 import '../race/run_history.dart';
+import '../settings/app_settings.dart';
+import 'send_profile_page.dart';
 import 'share_preview_page.dart';
 import 'format.dart';
 
@@ -127,6 +133,14 @@ class _DayRunsPageState extends State<DayRunsPage> {
               children: [
                 for (final s in sets)
                   _SetCard(set: s, current: s.key == _currentSetId),
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    'Long-press a run to send it to someone as a challenge.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               ],
             ),
     );
@@ -224,70 +238,75 @@ class _RunRow extends StatelessWidget {
         : Colors.amber.shade800;
     final tabular = const [FontFeature.tabularFigures()];
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 28,
-                child: Text('$number', style: theme.textTheme.titleMedium),
-              ),
-              Text(
-                _clock(run.startTime),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontFeatures: tabular,
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (run.headingDeg != null)
-                Transform.rotate(
-                  angle: run.headingDeg! * math.pi / 180,
-                  child: Icon(
-                    Icons.navigation,
-                    size: 18,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              const Spacer(),
-              if (run.personalBest)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Icon(
-                    Icons.emoji_events,
-                    size: 22,
-                    color: Colors.amber.shade700,
-                  ),
-                ),
-              Text(
-                fin != null
-                    ? '${formatRaceTime(fin.actual)}  ${formatDelta(fin.delta)}'
-                    : last != null
-                    ? 'stopped at ${last.distanceM.round()} m'
-                    : 'no checkpoints',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: colour,
-                  fontWeight: fin != null ? FontWeight.w700 : null,
-                  fontFeatures: tabular,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.only(left: 28),
-            child: Wrap(
-              spacing: 5,
-              runSpacing: 5,
+    return InkWell(
+      onLongPress: () => _sendRunAsChallenge(context, run),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                for (var i = 0; i < run.checkpointsM.length; i++)
-                  _Dot(result: i < run.results.length ? run.results[i] : null),
+                SizedBox(
+                  width: 28,
+                  child: Text('$number', style: theme.textTheme.titleMedium),
+                ),
+                Text(
+                  _clock(run.startTime),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontFeatures: tabular,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (run.headingDeg != null)
+                  Transform.rotate(
+                    angle: run.headingDeg! * math.pi / 180,
+                    child: Icon(
+                      Icons.navigation,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                const Spacer(),
+                if (run.personalBest)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Icon(
+                      Icons.emoji_events,
+                      size: 22,
+                      color: Colors.amber.shade700,
+                    ),
+                  ),
+                Text(
+                  fin != null
+                      ? '${formatRaceTime(fin.actual)}  ${formatDelta(fin.delta)}'
+                      : last != null
+                      ? 'stopped at ${last.distanceM.round()} m'
+                      : 'no checkpoints',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: colour,
+                    fontWeight: fin != null ? FontWeight.w700 : null,
+                    fontFeatures: tabular,
+                  ),
+                ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 28),
+              child: Wrap(
+                spacing: 5,
+                runSpacing: 5,
+                children: [
+                  for (var i = 0; i < run.checkpointsM.length; i++)
+                    _Dot(
+                      result: i < run.results.length ? run.results[i] : null,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -341,6 +360,42 @@ class _Tag extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Long-press on a run: send it (its time and pacing) as a challenge.
+Future<void> _sendRunAsChallenge(BuildContext context, RunSummary run) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final nav = Navigator.of(context);
+  PersonalBest? asPb;
+  if (run.filePath != null) {
+    try {
+      asPb = personalBestFromRunJson(
+        run.fileName,
+        jsonDecode(await File(run.filePath!).readAsString())
+            as Map<String, dynamic>,
+      );
+    } catch (_) {}
+  }
+  if (asPb == null) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Only finished, non-practice runs can be sent'),
+      ),
+    );
+    return;
+  }
+  nav.push(
+    MaterialPageRoute(
+      builder: (_) => SendProfilePage(
+        profile: asPb!.toProfile().copyWith(
+          name: '${run.distanceM.round()} m ${formatRaceTime(asPb.time)}',
+          targetTime: asPb.time,
+          kind: PaceProfile.kindChallenge,
+        ),
+        settings: AppSettings(),
+      ),
+    ),
+  );
 }
 
 void _openShare(BuildContext context, List<List<RunSummary>> sets) {

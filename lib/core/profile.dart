@@ -27,6 +27,23 @@ class PaceProfile {
   /// distance (e.g. even pace).
   final double? distanceM;
 
+  /// Target time this profile was made for (e.g. a coach's "hit 1:45").
+  /// Picking the profile fills in the target, which stays editable.
+  final Duration? targetTime;
+
+  /// Who made it, if it came from someone else.
+  final String? author;
+
+  /// Message that came with it ("focus on the last 200 m").
+  final String? note;
+
+  /// [kindPlan] (a coach's session plan) or [kindChallenge] (a time to
+  /// beat), or null for the athlete's own profiles.
+  final String? kind;
+
+  static const kindPlan = 'plan';
+  static const kindChallenge = 'challenge';
+
   /// Interior key points, strictly increasing in both distance and time,
   /// with every coordinate strictly between 0 and 1.
   final List<ProfilePoint> keyPoints;
@@ -34,8 +51,15 @@ class PaceProfile {
   late final List<ProfilePoint> _nodes;
   late final List<double> _tangents;
 
-  PaceProfile(this.name, List<ProfilePoint> keyPoints, {this.distanceM})
-    : keyPoints = List.unmodifiable(keyPoints) {
+  PaceProfile(
+    this.name,
+    List<ProfilePoint> keyPoints, {
+    this.distanceM,
+    this.targetTime,
+    this.author,
+    this.note,
+    this.kind,
+  }) : keyPoints = List.unmodifiable(keyPoints) {
     _nodes = [const ProfilePoint(0, 0), ...keyPoints, const ProfilePoint(1, 1)];
     for (var i = 1; i < _nodes.length; i++) {
       final a = _nodes[i - 1], b = _nodes[i];
@@ -87,7 +111,28 @@ class PaceProfile {
   PaceProfile withKeyPoint(int index, ProfilePoint point) {
     final pts = [...keyPoints];
     pts[index] = point;
-    return PaceProfile(name, pts, distanceM: distanceM);
+    return copyWith(keyPoints: pts);
+  }
+
+  /// Copy with some fields replaced.
+  PaceProfile copyWith({
+    String? name,
+    List<ProfilePoint>? keyPoints,
+    double? distanceM,
+    Duration? targetTime,
+    String? author,
+    String? note,
+    String? kind,
+  }) {
+    return PaceProfile(
+      name ?? this.name,
+      keyPoints ?? this.keyPoints,
+      distanceM: distanceM ?? this.distanceM,
+      targetTime: targetTime ?? this.targetTime,
+      author: author ?? this.author,
+      note: note ?? this.note,
+      kind: kind ?? this.kind,
+    );
   }
 }
 

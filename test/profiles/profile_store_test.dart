@@ -88,4 +88,26 @@ void main() {
     await File('${dir.path}/profiles.json').writeAsString('not json');
     expect(await store.loadFor(500), hasLength(3));
   });
+
+  test('keeps target, author, note and kind; finds free names', () async {
+    await store.save(
+      PaceProfile(
+        'Week 3',
+        const [ProfilePoint(0.5, 0.5)],
+        distanceM: 500,
+        targetTime: const Duration(seconds: 105),
+        author: 'Coach Sam',
+        note: 'Last 200 m',
+        kind: PaceProfile.kindPlan,
+      ),
+    );
+    final p = (await store.loadFor(500)).firstWhere((p) => p.name == 'Week 3');
+    expect(p.targetTime, const Duration(seconds: 105));
+    expect(p.author, 'Coach Sam');
+    expect(p.note, 'Last 200 m');
+    expect(p.kind, PaceProfile.kindPlan);
+    expect(await store.freeName('Week 3', 500), 'Week 3 (2)');
+    expect(await store.freeName('Week 4', 500), 'Week 4');
+    expect(await store.freeName('Even pace', 500), 'Even pace (2)');
+  });
 }

@@ -11,6 +11,7 @@ import '../race/run_history.dart';
 import 'day_runs_page.dart';
 import 'format.dart';
 import 'gps_status_tile.dart';
+import 'profile_message.dart';
 import 'race_page.dart';
 
 /// The in-boat screen: a huge START button and a large Back button, usable
@@ -287,6 +288,7 @@ class _ReadyPageState extends State<ReadyPage> {
                     fontWeight: _setComplete ? FontWeight.w700 : null,
                   ),
                 ),
+              ProfileMessage(profile: plan.profile),
               if (gps != null) GpsStatusTile(gps: gps, large: true),
               if (_last != null)
                 _LastRun(

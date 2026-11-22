@@ -80,6 +80,17 @@ class ProfileStore {
     await _write(saved);
   }
 
+  /// A name not yet used by a built-in or saved profile at [distanceM]:
+  /// [wanted], or [wanted] (2), (3)…
+  Future<String> freeName(String wanted, double distanceM) async {
+    final taken = {for (final p in await loadFor(distanceM)) p.name};
+    if (!taken.contains(wanted)) return wanted;
+    for (var i = 2; ; i++) {
+      final n = '$wanted ($i)';
+      if (!taken.contains(n)) return n;
+    }
+  }
+
   Future<void> delete(String name, {double? distanceM}) async {
     final saved = await _loadSaved()
       ..removeWhere((p) => p.name == name && p.distanceM == distanceM);
@@ -102,17 +113,30 @@ class ProfileStore {
   static Map<String, Object?> _toJson(PaceProfile p) => {
     'name': p.name,
     'distanceM': p.distanceM,
+    'targetMs': p.targetTime?.inMilliseconds,
+    'author': p.author,
+    'note': p.note,
+    'kind': p.kind,
     'keyPoints': [
       for (final k in p.keyPoints) [k.distance, k.time],
     ],
   };
 
-  static PaceProfile _fromJson(Map<String, dynamic> j) =>
-      PaceProfile(j['name'] as String, [
-        for (final k in j['keyPoints'] as List<dynamic>)
-          ProfilePoint(
-            ((k as List<dynamic>)[0] as num).toDouble(),
-            (k[1] as num).toDouble(),
-          ),
-      ], distanceM: (j['distanceM'] as num?)?.toDouble());
+  static PaceProfile _fromJson(Map<String, dynamic> j) => PaceProfile(
+    j['name'] as String,
+    [
+      for (final k in j['keyPoints'] as List<dynamic>)
+        ProfilePoint(
+          ((k as List<dynamic>)[0] as num).toDouble(),
+          (k[1] as num).toDouble(),
+        ),
+    ],
+    distanceM: (j['distanceM'] as num?)?.toDouble(),
+    targetTime: j['targetMs'] == null
+        ? null
+        : Duration(milliseconds: j['targetMs'] as int),
+    author: j['author'] as String?,
+    note: j['note'] as String?,
+    kind: j['kind'] as String?,
+  );
 }
