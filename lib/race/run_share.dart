@@ -16,7 +16,7 @@ String shareText(List<RunSummary> runs) {
     final r = runs[i];
     final header =
         '${r.distanceM.round()} m, target ${formatRaceTime(r.target)}'
-        '${r.simulated ? ' (sim)' : ''}';
+        '${r.simulated ? ' (practice)' : ''}';
     if (header != lastHeader) {
       if (lastHeader != null) b.writeln();
       b.writeln('Pacemaker · ${_date(r.startTime)} · $header');

@@ -165,7 +165,7 @@ class _RacePageState extends State<RacePage> {
         title: Text(
           '${widget.plan.distanceM.round()}m in '
           '${formatRaceTime(widget.plan.targetTime)}'
-          '${widget.simulation != null ? ' (sim)' : ''}',
+          '${widget.simulation != null ? ' (practice)' : ''}',
         ),
       ),
       body: ListenableBuilder(

@@ -176,7 +176,7 @@ class _SetCard extends StatelessWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
-                if (f.simulated) const _Tag('sim'),
+                if (f.simulated) const _Tag('practice'),
                 if (current) const _Tag('current'),
                 IconButton(
                   onPressed: () => shareRuns(set.runs),

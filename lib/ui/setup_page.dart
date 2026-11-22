@@ -65,7 +65,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   // Real GPS on phones; desktop builds can only simulate.
   bool _simulate = !GpsMonitor.platformSupported;
   double _simPace = 1.0; // 1.0 = exactly on plan
-  double _simSpeed = 4;
+  double _simSpeed = 1; // real time by default, as on the water
 
   List<double> get _intervals => _intervalOptions[_distance]!;
 
@@ -322,17 +322,39 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
             ),
           ],
           const Divider(height: 32),
+          if (!_simulate) GpsStatusTile(gps: _gps),
+          const SizedBox(height: 8),
+          ListenableBuilder(
+            listenable: _gps,
+            builder: (context, _) {
+              // GPS can still be finding a fix: the Ready screen waits for it.
+              final canStart = targetValid;
+              return FilledButton.icon(
+                onPressed: canStart ? _start : null,
+                icon: Icon(_simulate ? Icons.school : Icons.kayaking),
+                label: Text(_simulate ? 'Practice' : 'Ready to go'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                ),
+              );
+            },
+          ),
+          const Divider(height: 40),
+          // Practice mode: learn the app and hear the tones on land.
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Simulate'),
-            subtitle: const Text('Virtual athlete and fake GPS, for testing'),
+            secondary: const Icon(Icons.school),
+            title: const Text('Practice mode'),
+            subtitle: const Text(
+              'A virtual paddler and pretend GPS, to learn the screens and '
+              'hear the tones on land. Runs are marked as practice.',
+            ),
             value: _simulate,
             onChanged: GpsMonitor.platformSupported ? _setSimulate : null,
           ),
-          if (!_simulate) GpsStatusTile(gps: _gps),
           if (_simulate) ...[
             Text(
-              'Athlete pace: ${_simPaceLabel(_simPace)}',
+              'Virtual paddler: ${_simPaceLabel(_simPace)}',
               style: theme.textTheme.bodyLarge,
             ),
             Slider(
@@ -344,7 +366,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               onChanged: (v) => setState(() => _simPace = v),
             ),
             Text(
-              'Speed: ${_simSpeed.round()}×',
+              _simSpeed.round() == 1
+                  ? 'Speed: real time'
+                  : 'Speed: ${_simSpeed.round()}× faster than real time',
               style: theme.textTheme.bodyLarge,
             ),
             Slider(
@@ -356,22 +380,6 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               onChanged: (v) => setState(() => _simSpeed = v),
             ),
           ],
-          const SizedBox(height: 24),
-          ListenableBuilder(
-            listenable: _gps,
-            builder: (context, _) {
-              // GPS can still be finding a fix: the Ready screen waits for it.
-              final canStart = targetValid;
-              return FilledButton.icon(
-                onPressed: canStart ? _start : null,
-                icon: const Icon(Icons.kayaking),
-                label: Text('Ready to go'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                ),
-              );
-            },
-          ),
         ],
       ),
     );

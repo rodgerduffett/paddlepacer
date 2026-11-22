@@ -234,7 +234,7 @@ class _ReadyPageState extends State<ReadyPage> {
               Text(
                 '${_isSet ? '${widget.reps} × ' : ''}${plan.distanceM.round()} m'
                 '  ·  target ${formatRaceTime(plan.targetTime)}'
-                '${widget.simulation != null ? '  ·  sim' : ''}',
+                '${widget.simulation != null ? '  ·  practice' : ''}',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge,
               ),
