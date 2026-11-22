@@ -47,6 +47,7 @@ class RunRecord {
       'targetMs': plan.targetTime.inMilliseconds,
       'profile': {
         'name': plan.profile.name,
+        'distanceM': plan.profile.distanceM,
         'keyPoints': [
           for (final k in plan.profile.keyPoints) [k.distance, k.time],
         ],

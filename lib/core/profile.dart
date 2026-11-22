@@ -23,6 +23,10 @@ class ProfilePoint {
 class PaceProfile {
   final String name;
 
+  /// Event distance this profile was made for, or null if it applies to any
+  /// distance (e.g. even pace).
+  final double? distanceM;
+
   /// Interior key points, strictly increasing in both distance and time,
   /// with every coordinate strictly between 0 and 1.
   final List<ProfilePoint> keyPoints;
@@ -30,7 +34,7 @@ class PaceProfile {
   late final List<ProfilePoint> _nodes;
   late final List<double> _tangents;
 
-  PaceProfile(this.name, List<ProfilePoint> keyPoints)
+  PaceProfile(this.name, List<ProfilePoint> keyPoints, {this.distanceM})
     : keyPoints = List.unmodifiable(keyPoints) {
     _nodes = [const ProfilePoint(0, 0), ...keyPoints, const ProfilePoint(1, 1)];
     for (var i = 1; i < _nodes.length; i++) {
@@ -83,7 +87,7 @@ class PaceProfile {
   PaceProfile withKeyPoint(int index, ProfilePoint point) {
     final pts = [...keyPoints];
     pts[index] = point;
-    return PaceProfile(name, pts);
+    return PaceProfile(name, pts, distanceM: distanceM);
   }
 }
 

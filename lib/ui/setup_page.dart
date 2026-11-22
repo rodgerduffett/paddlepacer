@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/profile.dart';
 import '../location/gps_monitor.dart';
+import '../profiles/profile_store.dart';
+import 'profile_editor_page.dart';
 import 'race_page.dart';
 import 'target_time_field.dart';
 
@@ -40,6 +42,10 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   Duration? _targetTime = _defaultTargets[500.0]!;
   int _countdownS = 15;
 
+  final _store = ProfileStore();
+  List<PaceProfile> _profiles = ProfileStore.builtInsFor(500);
+  PaceProfile _profile = ProfileStore.builtInsFor(500).first;
+
   final _gps = GpsMonitor();
   // Real GPS on phones; desktop builds can only simulate.
   bool _simulate = !GpsMonitor.platformSupported;
@@ -53,6 +59,31 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (!_simulate) _gps.start();
+    _loadProfiles();
+  }
+
+  Future<void> _loadProfiles({String? select}) async {
+    final all = await _store.loadFor(_distance);
+    if (!mounted) return;
+    final want = select ?? _profile.name;
+    setState(() {
+      _profiles = all;
+      _profile = all.firstWhere((p) => p.name == want, orElse: () => all.first);
+    });
+  }
+
+  Future<void> _editProfile() async {
+    final saved = await Navigator.of(context).push<PaceProfile>(
+      MaterialPageRoute(
+        builder: (_) => ProfileEditorPage(
+          initial: _profile,
+          distanceM: _distance,
+          targetTime: _targetValue,
+          store: _store,
+        ),
+      ),
+    );
+    if (saved != null) await _loadProfiles(select: saved.name);
   }
 
   /// Re-check after the athlete returns from location or app settings.
@@ -82,7 +113,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     if (!_simulate) await _gps.stop();
     if (!mounted) return;
     final plan = RacePlan(
-      profile: PaceProfile.genericSprint(),
+      profile: _profile,
       distanceM: _distance,
       targetTime: target,
     );
@@ -126,6 +157,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               if (!_intervals.contains(_interval)) {
                 _interval = _defaultIntervals[_distance]!;
               }
+              // Profiles are per event; keep the same name if there is one.
+              _loadProfiles(select: _profile.name);
             }),
           ),
           const SizedBox(height: 24),
@@ -135,6 +168,32 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               _targetTime = d;
               if (d != null) _targetValue = d;
             }),
+          ),
+          const SizedBox(height: 24),
+          Text('Pace profile', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: _profile.name,
+                  items: [
+                    for (final p in _profiles)
+                      DropdownMenuItem(value: p.name, child: Text(p.name)),
+                  ],
+                  onChanged: (name) => setState(() {
+                    _profile = _profiles.firstWhere((p) => p.name == name);
+                  }),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.tonalIcon(
+                onPressed: _editProfile,
+                icon: const Icon(Icons.tune),
+                label: const Text('Edit'),
+              ),
+            ],
           ),
           const SizedBox(height: 24),
           Text('Feedback every', style: theme.textTheme.titleMedium),
