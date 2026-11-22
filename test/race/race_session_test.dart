@@ -55,7 +55,7 @@ void main() {
   );
 
   (RaceSession, RecordingSounds) run(double paceFactor,
-      {double noise = 2.5, int seed = 1}) {
+      {double noise = 2.5, double? speedNoise = 0.2, int seed = 1}) {
     late RaceSession session;
     late RecordingSounds sounds;
     fakeAsync((fake) {
@@ -69,6 +69,7 @@ void main() {
           clock: clock,
           paceFactor: paceFactor,
           gpsNoiseM: noise,
+          speedNoiseMps: speedNoise,
           seed: seed,
         ),
         sounds: sounds,
@@ -122,7 +123,7 @@ void main() {
   });
 
   test('finish time is precise with clean GPS', () {
-    final (session, _) = run(1.03, noise: 0);
+    final (session, _) = run(1.03, noise: 0, speedNoise: 0);
     expect(session.results.last.actual.inMilliseconds / 1000,
         closeTo(113.3, 0.05));
   });

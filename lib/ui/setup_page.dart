@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/profile.dart';
+import '../location/gps_monitor.dart';
 import 'format.dart';
 import 'race_page.dart';
 
@@ -12,7 +13,7 @@ class SetupPage extends StatefulWidget {
   State<SetupPage> createState() => _SetupPageState();
 }
 
-class _SetupPageState extends State<SetupPage> {
+class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   static const _events = [200.0, 500.0, 1000.0];
   static final _defaultTargets = <double, String>{
     200.0: '0:40',
@@ -25,42 +26,72 @@ class _SetupPageState extends State<SetupPage> {
   final _target = TextEditingController(text: _defaultTargets[500]);
   int _countdownS = 15;
 
-  bool _simulate = true;
+  final _gps = GpsMonitor();
+  // Real GPS on phones; desktop builds can only simulate.
+  bool _simulate = !GpsMonitor.platformSupported;
   double _simPace = 1.0; // 1.0 = exactly on plan
   double _simSpeed = 4;
 
   Duration? get _targetTime => parseRaceTime(_target.text);
 
   List<double> get _intervals => switch (_distance) {
-        200 => [50, 100],
-        500 => [50, 100, 250],
-        _ => [100, 250, 500],
-      };
+    200 => [50, 100],
+    500 => [50, 100, 250],
+    _ => [100, 250, 500],
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (!_simulate) _gps.start();
+  }
+
+  /// Re-check after the athlete returns from location or app settings.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _simulate) return;
+    final s = _gps.status;
+    if (s != GpsStatus.searching && s != GpsStatus.ready) _gps.start();
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _target.dispose();
+    _gps.dispose();
     super.dispose();
   }
 
-  void _start() {
+  void _setSimulate(bool v) {
+    setState(() => _simulate = v);
+    v ? _gps.stop() : _gps.start();
+  }
+
+  Future<void> _start() async {
     final target = _targetTime;
     if (target == null) return;
+    // The race takes over the GPS (as a foreground service) while it runs.
+    if (!_simulate) await _gps.stop();
+    if (!mounted) return;
     final plan = RacePlan(
       profile: PaceProfile.genericSprint(),
       distanceM: _distance,
       targetTime: target,
     );
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => RacePage(
-        plan: plan,
-        checkpoints: plan.checkpointsEvery(_interval),
-        countdown: Duration(seconds: _countdownS),
-        simulation: _simulate
-            ? SimulationSettings(paceFactor: _simPace, speed: _simSpeed)
-            : null,
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RacePage(
+          plan: plan,
+          checkpoints: plan.checkpointsEvery(_interval),
+          countdown: Duration(seconds: _countdownS),
+          simulation: _simulate
+              ? SimulationSettings(paceFactor: _simPace, speed: _simSpeed)
+              : null,
+        ),
       ),
-    ));
+    );
+    if (mounted && !_simulate) _gps.start();
   }
 
   @override
@@ -124,8 +155,9 @@ class _SetupPageState extends State<SetupPage> {
             title: const Text('Simulate'),
             subtitle: const Text('Virtual athlete and fake GPS, for testing'),
             value: _simulate,
-            onChanged: (v) => setState(() => _simulate = v),
+            onChanged: GpsMonitor.platformSupported ? _setSimulate : null,
           ),
+          if (!_simulate) _GpsStatusTile(gps: _gps),
           if (_simulate) ...[
             Text(
               'Athlete pace: ${_simPaceLabel(_simPace)}',
@@ -139,8 +171,10 @@ class _SetupPageState extends State<SetupPage> {
               label: _simPaceLabel(_simPace),
               onChanged: (v) => setState(() => _simPace = v),
             ),
-            Text('Speed: ${_simSpeed.round()}×',
-                style: theme.textTheme.bodyLarge),
+            Text(
+              'Speed: ${_simSpeed.round()}×',
+              style: theme.textTheme.bodyLarge,
+            ),
             Slider(
               value: _simSpeed,
               min: 1,
@@ -151,12 +185,21 @@ class _SetupPageState extends State<SetupPage> {
             ),
           ],
           const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: targetValid && _simulate ? _start : null,
-            icon: const Icon(Icons.play_arrow),
-            label: Text(_simulate ? 'Start' : 'Real GPS coming soon'),
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(56)),
+          ListenableBuilder(
+            listenable: _gps,
+            builder: (context, _) {
+              final canStart = targetValid && (_simulate || _gps.hasFix);
+              return FilledButton.icon(
+                onPressed: canStart ? _start : null,
+                icon: const Icon(Icons.play_arrow),
+                label: Text(
+                  _simulate || _gps.hasFix ? 'Start' : 'Waiting for GPS…',
+                ),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -167,5 +210,85 @@ class _SetupPageState extends State<SetupPage> {
     final pct = ((f - 1) * 100).round();
     if (pct == 0) return 'on plan';
     return pct > 0 ? '$pct% slower' : '${-pct}% faster';
+  }
+}
+
+/// GPS readiness, with a way to fix permission or settings problems.
+class _GpsStatusTile extends StatelessWidget {
+  final GpsMonitor gps;
+
+  const _GpsStatusTile({required this.gps});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: gps,
+      builder: (context, _) {
+        final acc = gps.accuracyM;
+        final accText = acc == null ? '' : ' (±${acc.round()} m)';
+        final (
+          IconData icon,
+          Color colour,
+          String text,
+          String? action,
+        ) = switch (gps.status) {
+          GpsStatus.checking => (
+            Icons.gps_not_fixed,
+            Colors.grey,
+            'Checking GPS…',
+            null,
+          ),
+          GpsStatus.unsupported => (
+            Icons.gps_off,
+            Colors.grey,
+            'No GPS on this device',
+            null,
+          ),
+          GpsStatus.serviceDisabled => (
+            Icons.location_disabled,
+            Colors.red.shade700,
+            'Location is turned off',
+            'Settings',
+          ),
+          GpsStatus.permissionDenied => (
+            Icons.location_disabled,
+            Colors.red.shade700,
+            'Location permission needed',
+            'Allow',
+          ),
+          GpsStatus.permissionDeniedForever => (
+            Icons.location_disabled,
+            Colors.red.shade700,
+            'Location permission denied',
+            'Settings',
+          ),
+          GpsStatus.searching => (
+            Icons.gps_not_fixed,
+            Colors.amber.shade800,
+            acc == null ? 'Searching for GPS…' : 'Weak GPS$accText',
+            null,
+          ),
+          GpsStatus.ready => (
+            Icons.gps_fixed,
+            Colors.green.shade600,
+            'GPS ready$accText',
+            null,
+          ),
+        };
+        return ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(icon, color: colour),
+          title: Text(text),
+          trailing: action == null
+              ? null
+              : TextButton(
+                  onPressed: () => gps.status == GpsStatus.permissionDenied
+                      ? gps.start()
+                      : gps.openSettings(),
+                  child: Text(action),
+                ),
+        );
+      },
+    );
   }
 }

@@ -20,6 +20,10 @@ class SimulatedFixSource extends FixSource {
   /// Standard deviation of GPS error per axis, in metres.
   final double gpsNoiseM;
 
+  /// Standard deviation of GPS Doppler speed error, in m/s. Null to report
+  /// no speed at all (like a GPS that does not provide it).
+  final double? speedNoiseMps;
+
   /// Start position and course heading (degrees clockwise from north).
   final LatLng startPosition;
   final double headingDeg;
@@ -37,6 +41,7 @@ class SimulatedFixSource extends FixSource {
     required this.clock,
     this.paceFactor = 1.0,
     this.gpsNoiseM = 2.5,
+    this.speedNoiseMps = 0.2,
     this.startPosition = const LatLng(49.25, -123.10),
     this.headingDeg = 20,
     this.interval = const Duration(seconds: 1),
@@ -79,7 +84,16 @@ class SimulatedFixSource extends FixSource {
       distance * math.sin(h) + _noiseX,
       distance * math.cos(h) + _noiseY,
     ));
-    _controller?.add(GpsFix(now, p, accuracyM: gpsNoiseM * 1.5));
+    double? speed;
+    final sn = speedNoiseMps;
+    if (sn != null) {
+      final trueSpeed = start == null ? 0.0 : speedAt(now.difference(start));
+      speed = math.max(0, trueSpeed + sn * _gaussian());
+    }
+    _controller?.add(GpsFix(now, p,
+        accuracyM: gpsNoiseM * 1.5,
+        speedMps: speed,
+        speedAccuracyMps: sn == null ? null : sn * 1.5));
   }
 
   /// True distance covered by the virtual athlete after [elapsed].
@@ -104,6 +118,15 @@ class SimulatedFixSource extends FixSource {
       }
     }
     return (lo + hi) / 2 * plan.distanceM;
+  }
+
+  /// True speed of the virtual athlete after [elapsed], in m/s.
+  double speedAt(Duration elapsed) {
+    const h = Duration(milliseconds: 100);
+    final a = elapsed - h < Duration.zero ? Duration.zero : elapsed - h;
+    final b = elapsed + h;
+    return (distanceAt(b) - distanceAt(a)) /
+        ((b - a).inMicroseconds / 1e6);
   }
 
   /// Speed over the last 5% of the race, in metres per microsecond.

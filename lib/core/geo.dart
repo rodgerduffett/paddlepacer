@@ -29,7 +29,16 @@ class GpsFix {
   /// Horizontal accuracy (1-sigma radius) in metres, if reported.
   final double? accuracyM;
 
-  const GpsFix(this.time, this.position, {this.accuracyM});
+  /// Ground speed in m/s measured by the GPS chip (from the Doppler shift
+  /// of the satellite signals), if reported. Much more accurate than
+  /// differencing positions.
+  final double? speedMps;
+
+  /// 1-sigma accuracy of [speedMps], if reported.
+  final double? speedAccuracyMps;
+
+  const GpsFix(this.time, this.position,
+      {this.accuracyM, this.speedMps, this.speedAccuracyMps});
 }
 
 /// Great-circle distance between two positions in metres.

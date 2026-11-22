@@ -5,10 +5,12 @@ import 'package:flutter/foundation.dart';
 import '../audio/race_sounds.dart';
 import '../core/clock.dart';
 import '../core/course.dart';
+import '../core/distance_filter.dart';
 import '../core/geo.dart';
 import '../core/profile.dart';
 import '../core/race_tracker.dart';
 import '../location/fix_source.dart';
+import 'run_record.dart';
 
 enum RacePhase { idle, countdown, racing, finished, failed }
 
@@ -41,6 +43,8 @@ class RaceSession extends ChangeNotifier {
   DateTime? _startTime;
   RaceTracker? _tracker;
   final List<GpsFix> _lineFixes = [];
+  final List<GpsFix> _allFixes = [];
+  LatLng? _startPoint;
   StreamSubscription<GpsFix>? _sub;
   final List<Timer> _timers = [];
   Timer? _ticker;
@@ -61,6 +65,24 @@ class RaceSession extends ChangeNotifier {
   List<CheckpointResult> get results => _tracker?.results ?? const [];
   List<TrackSample> get samples => _tracker?.samples ?? const [];
   double get distanceM => _tracker?.distanceM ?? 0;
+  DateTime? get startTime => _startTime;
+
+  /// Everything about this run so far, for saving.
+  RunRecord? toRecord({required bool simulated}) {
+    final start = _startTime;
+    if (start == null) return null;
+    return RunRecord(
+      plan: plan,
+      checkpoints: checkpoints,
+      startTime: start,
+      startPoint: _startPoint,
+      simulated: simulated,
+      completed: _phase == RacePhase.finished,
+      results: List.of(results),
+      fixes: List.of(_allFixes),
+      samples: List.of(samples),
+    );
+  }
 
   /// Time left in the countdown (zero once racing).
   Duration get countdownRemaining {
@@ -113,15 +135,20 @@ class RaceSession extends ChangeNotifier {
     final settled = _lineFixes.where((f) => !f.time.isBefore(windowStart));
     final usable = settled.isNotEmpty ? settled : [_lineFixes.last];
     final startPoint = meanPosition(usable.map((f) => f.position));
+    _startPoint = startPoint;
     _tracker = RaceTracker(
       plan: plan,
       course: StraightCourse(startPoint),
       checkpoints: checkpoints,
       startTime: _startTime!,
+      filter: DistanceFilter(),
     );
   }
 
   void _onFix(GpsFix fix) {
+    if (_phase == RacePhase.countdown || _phase == RacePhase.racing) {
+      _allFixes.add(fix);
+    }
     switch (_phase) {
       case RacePhase.countdown:
         _lineFixes.add(fix);

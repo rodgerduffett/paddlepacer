@@ -4,6 +4,8 @@ import '../audio/race_sounds.dart';
 import '../core/clock.dart';
 import '../core/profile.dart';
 import '../core/race_tracker.dart';
+import '../location/device_fix_source.dart';
+import '../location/fix_source.dart';
 import '../location/simulated_fix_source.dart';
 import '../race/race_session.dart';
 import 'format.dart';
@@ -37,31 +39,66 @@ class RacePage extends StatefulWidget {
 class _RacePageState extends State<RacePage> {
   late final RaceSession _session;
   final _sounds = AssetRaceSounds();
+  bool _saved = false;
+  String? _savedName;
+
+  bool get _simulated => widget.simulation != null;
 
   @override
   void initState() {
     super.initState();
     final sim = widget.simulation;
-    // Only simulation exists so far; real GPS arrives with the foreground
-    // service.
-    final clock = ScaledClock(sim?.speed ?? 1);
+    final Clock clock;
+    final FixSource source;
+    if (sim != null) {
+      clock = ScaledClock(sim.speed);
+      source = SimulatedFixSource(
+        plan: widget.plan,
+        clock: clock,
+        paceFactor: sim.paceFactor,
+      );
+    } else {
+      clock = const SystemClock();
+      source = DeviceFixSource();
+    }
     _session = RaceSession(
       plan: widget.plan,
       checkpoints: widget.checkpoints,
-      source: SimulatedFixSource(
-        plan: widget.plan,
-        clock: clock,
-        paceFactor: sim?.paceFactor ?? 1,
-      ),
+      source: source,
       sounds: _sounds,
       clock: clock,
       countdown: widget.countdown,
     );
-    _sounds.load().then((_) => _session.start());
+    _session.addListener(_onSessionChanged);
+    _sounds.load().then((_) {
+      if (mounted) _session.start();
+    });
+  }
+
+  void _onSessionChanged() {
+    final p = _session.phase;
+    if (p == RacePhase.finished || p == RacePhase.failed) _save();
+  }
+
+  /// Saves the run once, whether finished, failed or abandoned mid-race.
+  Future<void> _save() async {
+    if (_saved) return;
+    final record = _session.toRecord(simulated: _simulated);
+    if (record == null) return; // never got past the countdown
+    _saved = true;
+    try {
+      final file = await record.save();
+      if (mounted) {
+        setState(() => _savedName = file.uri.pathSegments.last);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _savedName = 'not saved: $e');
+    }
   }
 
   @override
   void dispose() {
+    _session.removeListener(_onSessionChanged);
     _session.dispose();
     _sounds.dispose();
     super.dispose();
@@ -120,6 +157,12 @@ class _RacePageState extends State<RacePage> {
     return Column(
       children: [
         Padding(padding: const EdgeInsets.all(24), child: Center(child: header)),
+        if (_savedName != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Saved $_savedName',
+                style: theme.textTheme.bodySmall),
+          ),
         const Divider(height: 1),
         Expanded(
           child: ListView(
@@ -145,6 +188,7 @@ class _RacePageState extends State<RacePage> {
                 : OutlinedButton(
                     onPressed: () async {
                       final nav = Navigator.of(context);
+                      await _save();
                       await s.cancel();
                       nav.pop();
                     },

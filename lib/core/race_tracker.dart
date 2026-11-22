@@ -1,4 +1,5 @@
 import 'course.dart';
+import 'distance_filter.dart';
 import 'geo.dart';
 import 'profile.dart';
 
@@ -29,12 +30,19 @@ class CheckpointResult {
 /// can be saved and analysed afterwards.
 class TrackSample {
   final Duration elapsed;
+
+  /// Distance along the course from this fix's position alone.
+  final double rawDistanceM;
+
+  /// Best estimate of distance (filtered, if a filter is in use).
   final double distanceM;
   final LatLng position;
   final double? accuracyM;
+  final double? speedMps;
 
-  const TrackSample(this.elapsed, this.distanceM, this.position,
-      {this.accuracyM});
+  const TrackSample(this.elapsed, this.rawDistanceM, this.distanceM,
+      this.position,
+      {this.accuracyM, this.speedMps});
 }
 
 /// Follows a race from the start beep: feed it GPS fixes and it reports each
@@ -42,11 +50,15 @@ class TrackSample {
 ///
 /// The crossing time is interpolated between the fixes either side of the
 /// checkpoint, so results are finer than the ~1s GPS update interval.
+///
+/// With a [filter], distances are smoothed by fusing GPS speed; without
+/// one, each fix's raw position is used directly.
 class RaceTracker {
   final RacePlan plan;
   final Course course;
   final List<double> checkpoints;
   final DateTime startTime;
+  final DistanceFilter? filter;
 
   final List<CheckpointResult> results = [];
   final List<TrackSample> samples = [];
@@ -60,6 +72,7 @@ class RaceTracker {
     required this.course,
     required this.checkpoints,
     required this.startTime,
+    this.filter,
   }) {
     for (var i = 1; i < checkpoints.length; i++) {
       if (checkpoints[i] <= checkpoints[i - 1]) {
@@ -80,20 +93,32 @@ class RaceTracker {
     if (elapsed <= Duration.zero || elapsed <= _lastElapsed) return const [];
 
     final raw = course.distanceAlong(fix.position);
-    samples.add(
-        TrackSample(elapsed, raw, fix.position, accuracyM: fix.accuracyM));
+    var estimate = raw;
+    final f = filter;
+    if (f != null) {
+      f.update(
+        elapsed.inMicroseconds / 1e6,
+        raw,
+        positionAccuracyM: fix.accuracyM,
+        measuredSpeed: fix.speedMps,
+        speedAccuracyMps: fix.speedAccuracyMps,
+      );
+      estimate = f.distance;
+    }
+    samples.add(TrackSample(elapsed, raw, estimate, fix.position,
+        accuracyM: fix.accuracyM, speedMps: fix.speedMps));
 
     // GPS jitter can make distance dip briefly; progress only moves forward.
-    final distance = raw > _lastDistance ? raw : _lastDistance;
+    final distance = estimate > _lastDistance ? estimate : _lastDistance;
 
     final crossed = <CheckpointResult>[];
     while (_next < checkpoints.length && distance >= checkpoints[_next]) {
       final cp = checkpoints[_next];
       final span = distance - _lastDistance;
-      final f = span <= 0 ? 1.0 : (cp - _lastDistance) / span;
+      final frac = span <= 0 ? 1.0 : (cp - _lastDistance) / span;
       final t0 = _lastElapsed.inMicroseconds;
       final t1 = elapsed.inMicroseconds;
-      final actual = Duration(microseconds: (t0 + f * (t1 - t0)).round());
+      final actual = Duration(microseconds: (t0 + frac * (t1 - t0)).round());
       final result = CheckpointResult(
         distanceM: cp,
         actual: actual,
