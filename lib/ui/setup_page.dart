@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/profile.dart';
 import '../location/gps_monitor.dart';
-import 'format.dart';
 import 'race_page.dart';
+import 'target_time_field.dart';
 
 /// Pick the event, target time and checkpoints, then start.
 class SetupPage extends StatefulWidget {
@@ -14,16 +14,30 @@ class SetupPage extends StatefulWidget {
 }
 
 class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
-  static const _events = [200.0, 500.0, 1000.0];
-  static final _defaultTargets = <double, String>{
-    200.0: '0:40',
-    500.0: '1:50',
-    1000.0: '4:00',
+  static const _events = [100.0, 200.0, 500.0, 1000.0];
+  static final _defaultTargets = <double, Duration>{
+    100.0: const Duration(seconds: 22),
+    200.0: const Duration(seconds: 45),
+    500.0: const Duration(minutes: 1, seconds: 50),
+    1000.0: const Duration(minutes: 4),
+  };
+  static final _intervalOptions = <double, List<double>>{
+    100.0: [10, 20, 25, 50],
+    200.0: [10, 20, 25, 50, 100],
+    500.0: [10, 20, 50, 100, 250],
+    1000.0: [20, 50, 100, 250, 500],
+  };
+  static final _defaultIntervals = <double, double>{
+    100.0: 25,
+    200.0: 50,
+    500.0: 100,
+    1000.0: 100,
   };
 
   double _distance = 500;
   double _interval = 100;
-  final _target = TextEditingController(text: _defaultTargets[500]);
+  Duration _targetValue = _defaultTargets[500.0]!;
+  Duration? _targetTime = _defaultTargets[500.0]!;
   int _countdownS = 15;
 
   final _gps = GpsMonitor();
@@ -32,13 +46,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   double _simPace = 1.0; // 1.0 = exactly on plan
   double _simSpeed = 4;
 
-  Duration? get _targetTime => parseRaceTime(_target.text);
-
-  List<double> get _intervals => switch (_distance) {
-    200 => [50, 100],
-    500 => [50, 100, 250],
-    _ => [100, 250, 500],
-  };
+  List<double> get _intervals => _intervalOptions[_distance]!;
 
   @override
   void initState() {
@@ -58,7 +66,6 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _target.dispose();
     _gps.dispose();
     super.dispose();
   }
@@ -106,6 +113,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           Text('Event', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           SegmentedButton<double>(
+            showSelectedIcon: false,
             segments: [
               for (final d in _events)
                 ButtonSegment(value: d, label: Text('${d.round()}m')),
@@ -113,31 +121,35 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
             selected: {_distance},
             onSelectionChanged: (s) => setState(() {
               _distance = s.single;
-              _target.text = _defaultTargets[_distance]!;
-              if (!_intervals.contains(_interval)) _interval = _intervals[1];
+              _targetValue = _defaultTargets[_distance]!;
+              _targetTime = _targetValue;
+              if (!_intervals.contains(_interval)) {
+                _interval = _defaultIntervals[_distance]!;
+              }
             }),
           ),
           const SizedBox(height: 24),
-          TextField(
-            controller: _target,
-            keyboardType: TextInputType.datetime,
-            decoration: InputDecoration(
-              labelText: 'Target time (m:ss)',
-              border: const OutlineInputBorder(),
-              errorText: targetValid ? null : 'Enter a time like 1:50',
-            ),
-            onChanged: (_) => setState(() {}),
+          TargetTimeField(
+            value: _targetValue,
+            onChanged: (d) => setState(() {
+              _targetTime = d;
+              if (d != null) _targetValue = d;
+            }),
           ),
           const SizedBox(height: 24),
           Text('Feedback every', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
-          SegmentedButton<double>(
-            segments: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
               for (final i in _intervals)
-                ButtonSegment(value: i, label: Text('${i.round()}m')),
+                ChoiceChip(
+                  label: Text('${i.round()}m'),
+                  selected: _interval == i,
+                  onSelected: (_) => setState(() => _interval = i),
+                ),
             ],
-            selected: {_interval},
-            onSelectionChanged: (s) => setState(() => _interval = s.single),
           ),
           const SizedBox(height: 24),
           Text('Countdown: $_countdownS s', style: theme.textTheme.titleMedium),

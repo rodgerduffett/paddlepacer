@@ -23,6 +23,12 @@ class DistanceFilter {
   /// second, so trusting each fix at face value lets that drift straight
   /// through; inflating it lets the accurate Doppler speed dominate
   /// short-term while positions still anchor the long-term distance.
+  ///
+  /// 4 was best against the simulator, but first real runs (Galaxy A16)
+  /// showed the phone already smooths positions and under-reports speed
+  /// while accelerating, so heavy de-weighting made the estimate lag by
+  /// up to 8m off the start. 1 roughly halves that lag; re-tune with
+  /// measured-distance runs.
   final double positionSigmaScale;
 
   double _d = 0, _v = 0;
@@ -35,7 +41,7 @@ class DistanceFilter {
     this.defaultPositionSigmaM = 3.0,
     this.defaultSpeedSigmaMps = 0.3,
     this.startSigmaM = 2.0,
-    this.positionSigmaScale = 4.0,
+    this.positionSigmaScale = 1.0,
   }) {
     _p00 = startSigmaM * startSigmaM;
     _p01 = 0;

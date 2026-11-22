@@ -108,9 +108,11 @@ class _RacePageState extends State<RacePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.plan.distanceM.round()}m in '
-            '${formatRaceTime(widget.plan.targetTime)}'
-            '${widget.simulation != null ? ' (sim)' : ''}'),
+        title: Text(
+          '${widget.plan.distanceM.round()}m in '
+          '${formatRaceTime(widget.plan.targetTime)}'
+          '${widget.simulation != null ? ' (sim)' : ''}',
+        ),
       ),
       body: ListenableBuilder(
         listenable: _session,
@@ -124,44 +126,52 @@ class _RacePageState extends State<RacePage> {
     final s = _session;
     final colour = _statusColour(s);
     TextStyle huge(double size) => TextStyle(
-          fontSize: size,
-          height: 1.0,
-          fontWeight: FontWeight.w700,
-          color: colour,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        );
+      fontSize: size,
+      height: 1.0,
+      fontWeight: FontWeight.w700,
+      color: colour,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
 
     final header = switch (s.phase) {
       RacePhase.idle => Text('Loading…', style: theme.textTheme.headlineMedium),
-      RacePhase.countdown => Column(children: [
+      RacePhase.countdown => Column(
+        children: [
           Text('Starting in', style: theme.textTheme.titleLarge),
           FittedBox(
             child: Text(
-                '${(s.countdownRemaining.inMilliseconds / 1000).ceil()}',
-                style: huge(180)),
+              '${(s.countdownRemaining.inMilliseconds / 1000).ceil()}',
+              style: huge(180),
+            ),
           ),
-        ]),
-      RacePhase.racing || RacePhase.finished => Column(children: [
-          FittedBox(
-              child: Text(formatRaceTime(s.elapsed), style: huge(96))),
+        ],
+      ),
+      RacePhase.racing || RacePhase.finished => Column(
+        children: [
+          FittedBox(child: Text(formatRaceTime(s.elapsed), style: huge(96))),
           Text(
             '${s.distanceM.clamp(0, double.infinity).round()} m'
             '${s.phase == RacePhase.finished ? ' · finished' : ''}',
             style: theme.textTheme.headlineSmall,
           ),
-        ]),
-      RacePhase.failed =>
-        Text('Error: ${s.error}', style: TextStyle(color: theme.colorScheme.error)),
+        ],
+      ),
+      RacePhase.failed => Text(
+        'Error: ${s.error}',
+        style: TextStyle(color: theme.colorScheme.error),
+      ),
     };
 
     return Column(
       children: [
-        Padding(padding: const EdgeInsets.all(24), child: Center(child: header)),
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Center(child: header),
+        ),
         if (_savedName != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Saved $_savedName',
-                style: theme.textTheme.bodySmall),
+            child: Text('Saved $_savedName', style: theme.textTheme.bodySmall),
           ),
         const Divider(height: 1),
         Expanded(
@@ -169,9 +179,10 @@ class _RacePageState extends State<RacePage> {
             children: [
               for (var i = 0; i < widget.checkpoints.length; i++)
                 _checkpointTile(
-                    context,
-                    widget.checkpoints[i],
-                    i < s.results.length ? s.results[i] : null),
+                  context,
+                  widget.checkpoints[i],
+                  i < s.results.length ? s.results[i] : null,
+                ),
             ],
           ),
         ),
@@ -182,7 +193,8 @@ class _RacePageState extends State<RacePage> {
                 ? FilledButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(56)),
+                      minimumSize: const Size.fromHeight(56),
+                    ),
                     child: const Text('Done'),
                   )
                 : OutlinedButton(
@@ -193,7 +205,8 @@ class _RacePageState extends State<RacePage> {
                       nav.pop();
                     },
                     style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(56)),
+                      minimumSize: const Size.fromHeight(56),
+                    ),
                     child: const Text('Abandon'),
                   ),
           ),
@@ -222,22 +235,29 @@ class _RacePageState extends State<RacePage> {
   static final _amber = Colors.amber.shade800;
 
   Widget _checkpointTile(
-      BuildContext context, double cp, CheckpointResult? result) {
+    BuildContext context,
+    double cp,
+    CheckpointResult? result,
+  ) {
     final theme = Theme.of(context);
     final expected = widget.plan.expectedTimeAt(cp);
     if (result == null) {
       return ListTile(
         leading: const Icon(Icons.radio_button_unchecked),
         title: Text('${cp.round()} m'),
-        trailing: Text('target ${formatRaceTime(expected)}',
-            style: theme.textTheme.bodyLarge),
+        trailing: Text(
+          'target ${formatRaceTime(expected)}',
+          style: theme.textTheme.bodyLarge,
+        ),
       );
     }
     final good = result.onPace;
     final colour = good ? _green : _amber;
     return ListTile(
-      leading: Icon(good ? Icons.check_circle : Icons.warning_amber_rounded,
-          color: colour),
+      leading: Icon(
+        good ? Icons.check_circle : Icons.warning_amber_rounded,
+        color: colour,
+      ),
       title: Text('${cp.round()} m'),
       subtitle: Text('target ${formatRaceTime(expected)}'),
       trailing: Text(
