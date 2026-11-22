@@ -12,6 +12,7 @@ void main() {
       'warning': synth.warning(),
       'tick': synth.tick(),
       'go': synth.go(),
+      'finish': synth.finish(),
     };
     tones.forEach((name, s) {
       final secs = s.length / synth.sampleRate;

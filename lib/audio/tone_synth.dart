@@ -37,6 +37,23 @@ class ToneSynth {
     });
   }
 
+  /// Finish line: a rising three-note fanfare (C7–E7–G7), clearly
+  /// different from the single checkpoint chime.
+  Float64List finish() {
+    const note = 0.16, last = 0.6;
+    const freqs = [2093.0, 2637.0, 3136.0];
+    return _render(note * 2 + last, (t) {
+      final i = t < note ? 0 : (t < note * 2 ? 1 : 2);
+      final local = t - i * note;
+      final dur = i == 2 ? last : note;
+      final env =
+          _attack(local, 0.004) *
+          (i == 2 ? math.exp(-local * 5) : _release(local, dur, 0.02));
+      final f = freqs[i];
+      return env * (0.75 * _sin(f, t) + 0.25 * _sin(f * 2, t));
+    });
+  }
+
   /// "Ready" / "set" countdown tick.
   Float64List tick() {
     const dur = 0.15;

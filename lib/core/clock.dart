@@ -34,13 +34,14 @@ class ScaledClock implements Clock {
   final Stopwatch _watch = Stopwatch()..start();
 
   ScaledClock(this.speed, {DateTime? origin})
-      : _origin = origin ?? DateTime.now() {
+    : _origin = origin ?? DateTime.now() {
     if (speed <= 0) throw ArgumentError('speed must be positive');
   }
 
   @override
-  DateTime now() =>
-      _origin.add(Duration(microseconds: (_watch.elapsedMicroseconds * speed).round()));
+  DateTime now() => _origin.add(
+    Duration(microseconds: (_watch.elapsedMicroseconds * speed).round()),
+  );
 
   Duration _real(Duration d) =>
       Duration(microseconds: (d.inMicroseconds / speed).round());

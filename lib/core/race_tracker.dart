@@ -40,9 +40,14 @@ class TrackSample {
   final double? accuracyM;
   final double? speedMps;
 
-  const TrackSample(this.elapsed, this.rawDistanceM, this.distanceM,
-      this.position,
-      {this.accuracyM, this.speedMps});
+  const TrackSample(
+    this.elapsed,
+    this.rawDistanceM,
+    this.distanceM,
+    this.position, {
+    this.accuracyM,
+    this.speedMps,
+  });
 }
 
 /// Follows a race from the start beep: feed it GPS fixes and it reports each
@@ -105,8 +110,16 @@ class RaceTracker {
       );
       estimate = f.distance;
     }
-    samples.add(TrackSample(elapsed, raw, estimate, fix.position,
-        accuracyM: fix.accuracyM, speedMps: fix.speedMps));
+    samples.add(
+      TrackSample(
+        elapsed,
+        raw,
+        estimate,
+        fix.position,
+        accuracyM: fix.accuracyM,
+        speedMps: fix.speedMps,
+      ),
+    );
 
     // GPS jitter can make distance dip briefly; progress only moves forward.
     final distance = estimate > _lastDistance ? estimate : _lastDistance;

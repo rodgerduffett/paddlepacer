@@ -39,7 +39,7 @@ class PolylineCourse implements Course {
   double _progress = 0;
 
   PolylineCourse(this.points, {this.searchWindowM = 100})
-      : _frame = LocalFrame(points.first) {
+    : _frame = LocalFrame(points.first) {
     if (points.length < 2) {
       throw ArgumentError('A polyline course needs at least two points');
     }

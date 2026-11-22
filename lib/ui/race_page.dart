@@ -77,7 +77,10 @@ class _RacePageState extends State<RacePage> {
 
   void _onSessionChanged() {
     final p = _session.phase;
-    if (p == RacePhase.finished || p == RacePhase.failed) _save();
+    final done =
+        (p == RacePhase.finished && !_session.recordingAfterFinish) ||
+        p == RacePhase.failed;
+    if (done) _save();
   }
 
   /// Saves the run once, whether finished, failed or abandoned mid-race.
@@ -168,6 +171,16 @@ class _RacePageState extends State<RacePage> {
           padding: const EdgeInsets.all(24),
           child: Center(child: header),
         ),
+        if (s.recordingAfterFinish)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Still recording for a few seconds: stop on the real finish '
+              'mark and stand still',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
         if (_savedName != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -191,7 +204,12 @@ class _RacePageState extends State<RacePage> {
             padding: const EdgeInsets.all(16),
             child: s.phase == RacePhase.finished || s.phase == RacePhase.failed
                 ? FilledButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () async {
+                      final nav = Navigator.of(context);
+                      s.stopRecording(); // triggers the save if still recording
+                      await _save();
+                      nav.pop();
+                    },
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(56),
                     ),

@@ -13,6 +13,7 @@ void main() {
     'warning': synth.warning(),
     'tick': synth.tick(),
     'go': synth.go(),
+    'finish': synth.finish(),
   };
   sounds.forEach((name, samples) {
     final file = File('${dir.path}/$name.wav')

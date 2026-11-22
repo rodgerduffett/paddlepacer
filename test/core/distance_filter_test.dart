@@ -32,10 +32,13 @@ void main() {
     for (var t = 1; t <= 100; t++) {
       final truth = 4.5 * t;
       final measured = truth + 3 * gauss();
-      f.update(t.toDouble(), measured,
-          positionAccuracyM: 4.2,
-          measuredSpeed: 4.5 + 0.1 * gauss(),
-          speedAccuracyMps: 0.1);
+      f.update(
+        t.toDouble(),
+        measured,
+        positionAccuracyM: 4.2,
+        measuredSpeed: 4.5 + 0.1 * gauss(),
+        speedAccuracyMps: 0.1,
+      );
       if (t > 10) {
         rawErr2 += math.pow(measured - truth, 2);
         filtErr2 += math.pow(f.distance - truth, 2);

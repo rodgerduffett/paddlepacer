@@ -31,14 +31,15 @@ class PaceProfile {
   late final List<double> _tangents;
 
   PaceProfile(this.name, List<ProfilePoint> keyPoints)
-      : keyPoints = List.unmodifiable(keyPoints) {
+    : keyPoints = List.unmodifiable(keyPoints) {
     _nodes = [const ProfilePoint(0, 0), ...keyPoints, const ProfilePoint(1, 1)];
     for (var i = 1; i < _nodes.length; i++) {
       final a = _nodes[i - 1], b = _nodes[i];
       if (!(b.distance > a.distance) || !(b.time > a.time)) {
         throw ArgumentError(
-            'Profile key points must strictly increase in distance and time '
-            '(got $a then $b)');
+          'Profile key points must strictly increase in distance and time '
+          '(got $a then $b)',
+        );
       }
     }
     _tangents = _fritschCarlson(_nodes);
@@ -51,12 +52,12 @@ class PaceProfile {
   /// start, fastest through 100–300m, then a gradual fade. Placeholder
   /// until real club split data is available.
   factory PaceProfile.genericSprint() => PaceProfile('Generic sprint', const [
-        ProfilePoint(0.1, 0.112),
-        ProfilePoint(0.2, 0.202),
-        ProfilePoint(0.4, 0.393),
-        ProfilePoint(0.6, 0.591),
-        ProfilePoint(0.8, 0.794),
-      ]);
+    ProfilePoint(0.1, 0.112),
+    ProfilePoint(0.2, 0.202),
+    ProfilePoint(0.4, 0.393),
+    ProfilePoint(0.6, 0.591),
+    ProfilePoint(0.8, 0.794),
+  ]);
 
   /// Fraction of total time elapsed when [distanceFraction] of the race has
   /// been covered. Inputs outside 0..1 are clamped.
@@ -89,8 +90,10 @@ class PaceProfile {
 /// Monotone cubic tangents (Fritsch & Carlson, 1980).
 List<double> _fritschCarlson(List<ProfilePoint> p) {
   final n = p.length;
-  final secants = List<double>.generate(n - 1,
-      (i) => (p[i + 1].time - p[i].time) / (p[i + 1].distance - p[i].distance));
+  final secants = List<double>.generate(
+    n - 1,
+    (i) => (p[i + 1].time - p[i].time) / (p[i + 1].distance - p[i].distance),
+  );
   final m = List<double>.filled(n, 0);
   m[0] = secants.first;
   m[n - 1] = secants.last;

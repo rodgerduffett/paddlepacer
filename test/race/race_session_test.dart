@@ -25,6 +25,8 @@ class RecordingSounds extends RaceSounds {
   void onPace() => _rec('chime');
   @override
   void behind() => _rec('warning');
+  @override
+  void finish() => _rec('finish');
 }
 
 /// A clock driven by fake_async's virtual time.
@@ -54,8 +56,12 @@ void main() {
     targetTime: const Duration(seconds: 110),
   );
 
-  (RaceSession, RecordingSounds) run(double paceFactor,
-      {double noise = 2.5, double? speedNoise = 0.2, int seed = 1}) {
+  (RaceSession, RecordingSounds) run(
+    double paceFactor, {
+    double noise = 2.5,
+    double? speedNoise = 0.2,
+    int seed = 1,
+  }) {
     late RaceSession session;
     late RecordingSounds sounds;
     fakeAsync((fake) {
@@ -96,7 +102,7 @@ void main() {
     final (session, sounds) = run(0.97);
     expect(session.phase, RacePhase.finished);
     final feedback = sounds.played.skip(3).map((e) => e.$2).toList();
-    expect(feedback, List.filled(5, 'chime'));
+    expect(feedback, [...List.filled(4, 'chime'), 'finish']);
     expect(session.results.length, 5);
   });
 
@@ -104,7 +110,7 @@ void main() {
     final (session, sounds) = run(1.03);
     expect(session.phase, RacePhase.finished);
     final feedback = sounds.played.skip(3).map((e) => e.$2).toList();
-    expect(feedback, List.filled(5, 'warning'));
+    expect(feedback, [...List.filled(4, 'warning'), 'finish']);
   });
 
   test('finish time is unbiased and within GPS error bounds', () {
@@ -124,8 +130,42 @@ void main() {
 
   test('finish time is precise with clean GPS', () {
     final (session, _) = run(1.03, noise: 0, speedNoise: 0);
-    expect(session.results.last.actual.inMilliseconds / 1000,
-        closeTo(113.3, 0.05));
+    expect(
+      session.results.last.actual.inMilliseconds / 1000,
+      closeTo(113.3, 0.05),
+    );
+  });
+
+  test('keeps recording silently after the finish, then stops', () {
+    fakeAsync((fake) {
+      final clock = FakeClock(fake, origin);
+      final sounds = RecordingSounds(clock, origin);
+      final session = RaceSession(
+        plan: plan,
+        checkpoints: plan.checkpointsEvery(100),
+        source: SimulatedFixSource(plan: plan, clock: clock, seed: 1),
+        sounds: sounds,
+        clock: clock,
+      );
+      session.start();
+      // Run until just after the finish (~110s + 15s countdown).
+      while (session.phase != RacePhase.finished) {
+        fake.elapse(const Duration(seconds: 1));
+      }
+      expect(session.recordingAfterFinish, isTrue);
+      final atFinish = session.toRecord(simulated: true)!.fixes.length;
+      final soundsAtFinish = sounds.played.length;
+      fake.elapse(const Duration(seconds: 5));
+      expect(
+        session.toRecord(simulated: true)!.fixes.length,
+        greaterThan(atFinish + 3),
+      );
+      fake.elapse(const Duration(seconds: 10));
+      expect(session.recordingAfterFinish, isFalse);
+      expect(sounds.played.length, soundsAtFinish); // silent afterwards
+      expect(fake.periodicTimerCount, 0);
+      expect(session.distanceM, greaterThan(500));
+    });
   });
 
   test('cancel stops everything', () {

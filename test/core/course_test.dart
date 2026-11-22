@@ -58,7 +58,12 @@ void main() {
 
     test('follows a kinked course', () {
       // 200m north, dog-leg 100m east, then 200m north again.
-      final c = PolylineCourse([origin, at(0, 200), at(100, 200), at(100, 400)]);
+      final c = PolylineCourse([
+        origin,
+        at(0, 200),
+        at(100, 200),
+        at(100, 400),
+      ]);
       expect(c.lengthM, closeTo(500, 0.01));
       expect(c.distanceAlong(at(1, 150)), closeTo(150, 0.01));
       expect(c.distanceAlong(at(50, 202)), closeTo(250, 0.01));
@@ -67,9 +72,12 @@ void main() {
 
     test('does not jump to a nearby later section of the course', () {
       // Out 300m north and back down a parallel lane 10m away.
-      final c = PolylineCourse(
-          [origin, at(0, 300), at(10, 300), at(10, 0)],
-          searchWindowM: 100);
+      final c = PolylineCourse([
+        origin,
+        at(0, 300),
+        at(10, 300),
+        at(10, 0),
+      ], searchWindowM: 100);
       // At 50m on the outbound leg, slightly toward the return leg. The
       // return leg at this spot is ~560m along: it must not be chosen.
       expect(c.distanceAlong(at(4, 50)), closeTo(50, 0.01));

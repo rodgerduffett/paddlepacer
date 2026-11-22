@@ -41,7 +41,9 @@ LocationSettings raceLocationSettings({bool foreground = true}) {
     );
   }
   return const LocationSettings(
-      accuracy: LocationAccuracy.best, distanceFilter: 0);
+    accuracy: LocationAccuracy.best,
+    distanceFilter: 0,
+  );
 }
 
 /// Converts a platform position to a [GpsFix].
@@ -82,15 +84,13 @@ class DeviceFixSource extends FixSource {
   Stream<GpsFix> start() {
     final controller = StreamController<GpsFix>();
     _controller = controller;
-    _sub = Geolocator.getPositionStream(
-            locationSettings: raceLocationSettings())
-        .listen(
-      (p) {
-        _measureSkew(p);
-        controller.add(fixFromPosition(p, clockCorrection: _correction));
-      },
-      onError: controller.addError,
-    );
+    _sub =
+        Geolocator.getPositionStream(
+          locationSettings: raceLocationSettings(),
+        ).listen((p) {
+          _measureSkew(p);
+          controller.add(fixFromPosition(p, clockCorrection: _correction));
+        }, onError: controller.addError);
     return controller.stream;
   }
 

@@ -43,8 +43,11 @@ void main() {
         var prev = -1.0;
         for (var i = 0; i <= 10000; i++) {
           final v = p.timeFractionAt(i / 10000);
-          expect(v, greaterThanOrEqualTo(prev - 1e-12),
-              reason: '${p.name} went backwards at ${i / 10000}');
+          expect(
+            v,
+            greaterThanOrEqualTo(prev - 1e-12),
+            reason: '${p.name} went backwards at ${i / 10000}',
+          );
           prev = v;
         }
       }
@@ -52,14 +55,16 @@ void main() {
 
     test('rejects non-increasing key points', () {
       expect(
-          () => PaceProfile('bad', const [
-                ProfilePoint(0.5, 0.5),
-                ProfilePoint(0.4, 0.6),
-              ]),
-          throwsArgumentError);
+        () => PaceProfile('bad', const [
+          ProfilePoint(0.5, 0.5),
+          ProfilePoint(0.4, 0.6),
+        ]),
+        throwsArgumentError,
+      );
       expect(
-          () => PaceProfile('bad', const [ProfilePoint(0.5, 0)]),
-          throwsArgumentError);
+        () => PaceProfile('bad', const [ProfilePoint(0.5, 0)]),
+        throwsArgumentError,
+      );
     });
 
     test('withKeyPoint moves a handle and validates', () {
@@ -67,8 +72,10 @@ void main() {
       final moved = p.withKeyPoint(0, const ProfilePoint(0.1, 0.13));
       expect(moved.timeFractionAt(0.1), closeTo(0.13, 1e-12));
       expect(p.timeFractionAt(0.1), closeTo(0.112, 1e-12)); // original intact
-      expect(() => p.withKeyPoint(0, const ProfilePoint(0.1, 0.3)),
-          throwsArgumentError);
+      expect(
+        () => p.withKeyPoint(0, const ProfilePoint(0.1, 0.3)),
+        throwsArgumentError,
+      );
     });
   });
 

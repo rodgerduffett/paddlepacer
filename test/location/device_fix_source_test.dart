@@ -2,22 +2,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:pacemaker/location/device_fix_source.dart';
 
-Position pos(
-        {double speed = 4.2,
-        double speedAccuracy = 0.3,
-        double accuracy = 3.5}) =>
-    Position(
-      latitude: 49.25,
-      longitude: -123.1,
-      timestamp: DateTime.utc(2026, 11, 22, 10),
-      accuracy: accuracy,
-      altitude: 0,
-      altitudeAccuracy: 0,
-      heading: 0,
-      headingAccuracy: 0,
-      speed: speed,
-      speedAccuracy: speedAccuracy,
-    );
+Position pos({
+  double speed = 4.2,
+  double speedAccuracy = 0.3,
+  double accuracy = 3.5,
+}) => Position(
+  latitude: 49.25,
+  longitude: -123.1,
+  timestamp: DateTime.utc(2026, 11, 22, 10),
+  accuracy: accuracy,
+  altitude: 0,
+  altitudeAccuracy: 0,
+  heading: 0,
+  headingAccuracy: 0,
+  speed: speed,
+  speedAccuracy: speedAccuracy,
+);
 
 void main() {
   test('converts position with speed', () {
@@ -35,8 +35,10 @@ void main() {
   });
 
   test('applies clock correction', () {
-    final f =
-        fixFromPosition(pos(), clockCorrection: const Duration(seconds: 3));
+    final f = fixFromPosition(
+      pos(),
+      clockCorrection: const Duration(seconds: 3),
+    );
     expect(f.time, DateTime.utc(2026, 11, 22, 10, 0, 3));
   });
 }

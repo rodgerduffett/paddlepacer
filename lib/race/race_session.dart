@@ -37,6 +37,11 @@ class RaceSession extends ChangeNotifier {
   /// start point, after the athlete has settled on the line.
   final Duration startAveragingWindow;
 
+  /// After the finish, keep recording GPS (silently) for this long. For
+  /// calibration: walk on, stop exactly on the real finish mark and stand
+  /// still, and the run file shows where the app placed that mark.
+  final Duration postFinishRecording;
+
   RacePhase _phase = RacePhase.idle;
   String? _error;
   DateTime? _countdownEnd;
@@ -48,6 +53,7 @@ class RaceSession extends ChangeNotifier {
   StreamSubscription<GpsFix>? _sub;
   final List<Timer> _timers = [];
   Timer? _ticker;
+  bool _recordingAfterFinish = false;
 
   RaceSession({
     required this.plan,
@@ -58,6 +64,7 @@ class RaceSession extends ChangeNotifier {
     this.countdown = const Duration(seconds: 15),
     this.countdownTicks = const [Duration(seconds: 4), Duration(seconds: 2)],
     this.startAveragingWindow = const Duration(seconds: 5),
+    this.postFinishRecording = const Duration(seconds: 10),
   });
 
   RacePhase get phase => _phase;
@@ -66,6 +73,9 @@ class RaceSession extends ChangeNotifier {
   List<TrackSample> get samples => _tracker?.samples ?? const [];
   double get distanceM => _tracker?.distanceM ?? 0;
   DateTime? get startTime => _startTime;
+
+  /// True during the silent recording period after the finish.
+  bool get recordingAfterFinish => _recordingAfterFinish;
 
   /// Everything about this run so far, for saving.
   RunRecord? toRecord({required bool simulated}) {
@@ -114,7 +124,9 @@ class RaceSession extends ChangeNotifier {
     }
     _timers.add(clock.timer(countdown, _go));
     _ticker = clock.periodic(
-        const Duration(milliseconds: 100), (_) => notifyListeners());
+      const Duration(milliseconds: 100),
+      (_) => notifyListeners(),
+    );
     notifyListeners();
   }
 
@@ -146,7 +158,9 @@ class RaceSession extends ChangeNotifier {
   }
 
   void _onFix(GpsFix fix) {
-    if (_phase == RacePhase.countdown || _phase == RacePhase.racing) {
+    if (_phase == RacePhase.countdown ||
+        _phase == RacePhase.racing ||
+        _recordingAfterFinish) {
       _allFixes.add(fix);
     }
     switch (_phase) {
@@ -161,10 +175,19 @@ class RaceSession extends ChangeNotifier {
         final crossed = _tracker!.addFix(fix);
         if (crossed.isNotEmpty) {
           // If one fix crosses two checkpoints, only the latest matters.
-          crossed.last.onPace ? sounds.onPace() : sounds.behind();
+          if (_tracker!.finished) {
+            sounds.finish();
+          } else {
+            crossed.last.onPace ? sounds.onPace() : sounds.behind();
+          }
           notifyListeners();
         }
         if (_tracker!.finished) _finish();
+      case RacePhase.finished:
+        if (_recordingAfterFinish) {
+          _tracker?.addFix(fix); // extends the recorded samples only
+          notifyListeners();
+        }
       default:
         break;
     }
@@ -172,6 +195,21 @@ class RaceSession extends ChangeNotifier {
 
   void _finish() {
     _phase = RacePhase.finished;
+    if (postFinishRecording > Duration.zero) {
+      _recordingAfterFinish = true;
+      _ticker?.cancel();
+      _ticker = null;
+      _timers.add(clock.timer(postFinishRecording, stopRecording));
+    } else {
+      _shutdown();
+    }
+    notifyListeners();
+  }
+
+  /// Ends the post-finish recording early (or when its time is up).
+  void stopRecording() {
+    if (!_recordingAfterFinish) return;
+    _recordingAfterFinish = false;
     _shutdown();
     notifyListeners();
   }

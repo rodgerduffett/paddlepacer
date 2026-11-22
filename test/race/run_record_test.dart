@@ -10,9 +10,10 @@ void main() {
   test('serialises a run with times relative to the start beep', () {
     final start = DateTime.utc(2026, 11, 22, 10);
     final plan = RacePlan(
-        profile: PaceProfile.genericSprint(),
-        distanceM: 500,
-        targetTime: const Duration(seconds: 110));
+      profile: PaceProfile.genericSprint(),
+      distanceM: 500,
+      targetTime: const Duration(seconds: 110),
+    );
     const p = LatLng(49.25, -123.1);
     final record = RunRecord(
       plan: plan,
@@ -23,20 +24,25 @@ void main() {
       completed: true,
       results: [
         const CheckpointResult(
-            distanceM: 100,
-            actual: Duration(milliseconds: 22100),
-            expected: Duration(milliseconds: 22220)),
+          distanceM: 100,
+          actual: Duration(milliseconds: 22100),
+          expected: Duration(milliseconds: 22220),
+        ),
       ],
       fixes: [
         GpsFix(start.subtract(const Duration(seconds: 2)), p, accuracyM: 3),
-        GpsFix(start.add(const Duration(seconds: 1)), p,
-            accuracyM: 3, speedMps: 1.2, speedAccuracyMps: 0.2),
+        GpsFix(
+          start.add(const Duration(seconds: 1)),
+          p,
+          accuracyM: 3,
+          speedMps: 1.2,
+          speedAccuracyMps: 0.2,
+        ),
       ],
-      samples: [
-        const TrackSample(Duration(seconds: 1), 1.234, 1.111, p),
-      ],
+      samples: [const TrackSample(Duration(seconds: 1), 1.234, 1.111, p)],
     );
-    final json = jsonDecode(jsonEncode(record.toJson())) as Map<String, dynamic>;
+    final json =
+        jsonDecode(jsonEncode(record.toJson())) as Map<String, dynamic>;
     expect(json['format'], 1);
     expect(json['plan']['targetMs'], 110000);
     expect(json['plan']['profile']['keyPoints'], hasLength(5));

@@ -37,8 +37,13 @@ class GpsFix {
   /// 1-sigma accuracy of [speedMps], if reported.
   final double? speedAccuracyMps;
 
-  const GpsFix(this.time, this.position,
-      {this.accuracyM, this.speedMps, this.speedAccuracyMps});
+  const GpsFix(
+    this.time,
+    this.position, {
+    this.accuracyM,
+    this.speedMps,
+    this.speedAccuracyMps,
+  });
 }
 
 /// Great-circle distance between two positions in metres.
@@ -47,7 +52,8 @@ double haversineM(LatLng a, LatLng b) {
   final lat2 = _rad(b.lat);
   final dLat = lat2 - lat1;
   final dLon = _rad(b.lon - a.lon);
-  final h = math.pow(math.sin(dLat / 2), 2) +
+  final h =
+      math.pow(math.sin(dLat / 2), 2) +
       math.cos(lat1) * math.cos(lat2) * math.pow(math.sin(dLon / 2), 2);
   return 2 * earthRadiusM * math.asin(math.min(1.0, math.sqrt(h)));
 }
@@ -79,14 +85,14 @@ class LocalFrame {
   LocalFrame(this.origin) : _cosLat = math.cos(_rad(origin.lat));
 
   LocalPoint toLocal(LatLng p) => LocalPoint(
-        _rad(p.lon - origin.lon) * _cosLat * earthRadiusM,
-        _rad(p.lat - origin.lat) * earthRadiusM,
-      );
+    _rad(p.lon - origin.lon) * _cosLat * earthRadiusM,
+    _rad(p.lat - origin.lat) * earthRadiusM,
+  );
 
   LatLng toLatLng(LocalPoint p) => LatLng(
-        origin.lat + _deg(p.y / earthRadiusM),
-        origin.lon + _deg(p.x / (earthRadiusM * _cosLat)),
-      );
+    origin.lat + _deg(p.y / earthRadiusM),
+    origin.lon + _deg(p.x / (earthRadiusM * _cosLat)),
+  );
 }
 
 /// Mean of a set of positions, e.g. fixes taken while sitting on the start

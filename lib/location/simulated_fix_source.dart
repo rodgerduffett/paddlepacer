@@ -80,20 +80,27 @@ class SimulatedFixSource extends FixSource {
 
     final h = headingDeg * math.pi / 180;
     final frame = LocalFrame(startPosition);
-    final p = frame.toLatLng(LocalPoint(
-      distance * math.sin(h) + _noiseX,
-      distance * math.cos(h) + _noiseY,
-    ));
+    final p = frame.toLatLng(
+      LocalPoint(
+        distance * math.sin(h) + _noiseX,
+        distance * math.cos(h) + _noiseY,
+      ),
+    );
     double? speed;
     final sn = speedNoiseMps;
     if (sn != null) {
       final trueSpeed = start == null ? 0.0 : speedAt(now.difference(start));
       speed = math.max(0, trueSpeed + sn * _gaussian());
     }
-    _controller?.add(GpsFix(now, p,
+    _controller?.add(
+      GpsFix(
+        now,
+        p,
         accuracyM: gpsNoiseM * 1.5,
         speedMps: speed,
-        speedAccuracyMps: sn == null ? null : sn * 1.5));
+        speedAccuracyMps: sn == null ? null : sn * 1.5,
+      ),
+    );
   }
 
   /// True distance covered by the virtual athlete after [elapsed].
@@ -125,8 +132,7 @@ class SimulatedFixSource extends FixSource {
     const h = Duration(milliseconds: 100);
     final a = elapsed - h < Duration.zero ? Duration.zero : elapsed - h;
     final b = elapsed + h;
-    return (distanceAt(b) - distanceAt(a)) /
-        ((b - a).inMicroseconds / 1e6);
+    return (distanceAt(b) - distanceAt(a)) / ((b - a).inMicroseconds / 1e6);
   }
 
   /// Speed over the last 5% of the race, in metres per microsecond.

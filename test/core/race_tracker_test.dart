@@ -10,12 +10,17 @@ void main() {
   final start = DateTime.utc(2026, 11, 22, 10);
 
   /// One fix per second for a boat moving north at a constant speed.
-  List<GpsFix> constantSpeedFixes(double mps, int seconds,
-      {double sideways = 0}) {
+  List<GpsFix> constantSpeedFixes(
+    double mps,
+    int seconds, {
+    double sideways = 0,
+  }) {
     return [
       for (var s = 1; s <= seconds; s++)
-        GpsFix(start.add(Duration(seconds: s)),
-            frame.toLatLng(LocalPoint(sideways, mps * s))),
+        GpsFix(
+          start.add(Duration(seconds: s)),
+          frame.toLatLng(LocalPoint(sideways, mps * s)),
+        ),
     ];
   }
 
@@ -73,10 +78,18 @@ void main() {
 
   test('a fast GPS gap can cross two checkpoints in one fix', () {
     final t = tracker(const Duration(seconds: 90));
-    t.addFix(GpsFix(start.add(const Duration(seconds: 10)),
-        frame.toLatLng(const LocalPoint(0, 50))));
-    final crossed = t.addFix(GpsFix(start.add(const Duration(seconds: 50)),
-        frame.toLatLng(const LocalPoint(0, 250))));
+    t.addFix(
+      GpsFix(
+        start.add(const Duration(seconds: 10)),
+        frame.toLatLng(const LocalPoint(0, 50)),
+      ),
+    );
+    final crossed = t.addFix(
+      GpsFix(
+        start.add(const Duration(seconds: 50)),
+        frame.toLatLng(const LocalPoint(0, 250)),
+      ),
+    );
     expect(crossed.map((r) => r.distanceM), [100, 200]);
     expect(crossed[0].actual, const Duration(seconds: 20));
     expect(crossed[1].actual, const Duration(seconds: 40));
@@ -86,16 +99,33 @@ void main() {
     final t = tracker(const Duration(seconds: 90));
     // Drifting forward during the countdown must not count.
     expect(
-        t.addFix(GpsFix(start.subtract(const Duration(seconds: 1)),
-            frame.toLatLng(const LocalPoint(0, 120)))),
-        isEmpty);
-    t.addFix(GpsFix(start.add(const Duration(seconds: 17)),
-        frame.toLatLng(const LocalPoint(0, 95))));
+      t.addFix(
+        GpsFix(
+          start.subtract(const Duration(seconds: 1)),
+          frame.toLatLng(const LocalPoint(0, 120)),
+        ),
+      ),
+      isEmpty,
+    );
+    t.addFix(
+      GpsFix(
+        start.add(const Duration(seconds: 17)),
+        frame.toLatLng(const LocalPoint(0, 95)),
+      ),
+    );
     // Jitter back to 93m, then on to 105m.
-    t.addFix(GpsFix(start.add(const Duration(seconds: 18)),
-        frame.toLatLng(const LocalPoint(0, 93))));
-    final crossed = t.addFix(GpsFix(start.add(const Duration(seconds: 19)),
-        frame.toLatLng(const LocalPoint(0, 105))));
+    t.addFix(
+      GpsFix(
+        start.add(const Duration(seconds: 18)),
+        frame.toLatLng(const LocalPoint(0, 93)),
+      ),
+    );
+    final crossed = t.addFix(
+      GpsFix(
+        start.add(const Duration(seconds: 19)),
+        frame.toLatLng(const LocalPoint(0, 105)),
+      ),
+    );
     expect(crossed.single.distanceM, 100);
     // Interpolated from the furthest point (95m at 18s after the dip), not
     // from 93m.

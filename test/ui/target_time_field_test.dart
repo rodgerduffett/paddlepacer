@@ -5,16 +5,17 @@ import 'package:pacemaker/ui/target_time_field.dart';
 void main() {
   Future<List<Duration?>> pump(WidgetTester tester, Duration initial) async {
     final changes = <Duration?>[];
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: TargetTimeField(value: initial, onChanged: changes.add),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TargetTimeField(value: initial, onChanged: changes.add),
+        ),
       ),
-    ));
+    );
     return changes;
   }
 
-  Finder field(String label) =>
-      find.widgetWithText(TextField, label);
+  Finder field(String label) => find.widgetWithText(TextField, label);
 
   testWidgets('shows minutes and seconds', (tester) async {
     await pump(tester, const Duration(minutes: 1, seconds: 50));
@@ -46,6 +47,21 @@ void main() {
     await tester.tap(find.byIcon(Icons.remove));
     await tester.pump();
     expect(changes.last, const Duration(seconds: 58));
+  });
+
+  testWidgets('buttons follow the focused box', (tester) async {
+    final changes = await pump(tester, const Duration(minutes: 1, seconds: 50));
+    await tester.tap(field('min'));
+    await tester.pump();
+    expect(find.text('− / + adjust minutes'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    expect(changes.last, const Duration(minutes: 2, seconds: 50));
+    await tester.tap(field('sec'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.remove));
+    await tester.pump();
+    expect(changes.last, const Duration(minutes: 2, seconds: 49));
   });
 
   testWidgets('zero is invalid', (tester) async {

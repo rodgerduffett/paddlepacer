@@ -38,55 +38,55 @@ class RunRecord {
   int _ms(DateTime t) => t.difference(startTime).inMilliseconds;
 
   Map<String, Object?> toJson() => {
-        'format': formatVersion,
-        'startTime': startTime.toUtc().toIso8601String(),
-        'simulated': simulated,
-        'completed': completed,
-        'plan': {
-          'distanceM': plan.distanceM,
-          'targetMs': plan.targetTime.inMilliseconds,
-          'profile': {
-            'name': plan.profile.name,
-            'keyPoints': [
-              for (final k in plan.profile.keyPoints) [k.distance, k.time],
-            ],
-          },
+    'format': formatVersion,
+    'startTime': startTime.toUtc().toIso8601String(),
+    'simulated': simulated,
+    'completed': completed,
+    'plan': {
+      'distanceM': plan.distanceM,
+      'targetMs': plan.targetTime.inMilliseconds,
+      'profile': {
+        'name': plan.profile.name,
+        'keyPoints': [
+          for (final k in plan.profile.keyPoints) [k.distance, k.time],
+        ],
+      },
+    },
+    'checkpointsM': checkpoints,
+    'startPoint': startPoint == null
+        ? null
+        : [startPoint!.lat, startPoint!.lon],
+    'results': [
+      for (final r in results)
+        {
+          'distanceM': r.distanceM,
+          'actualMs': r.actual.inMilliseconds,
+          'expectedMs': r.expected.inMilliseconds,
+          'onPace': r.onPace,
         },
-        'checkpointsM': checkpoints,
-        'startPoint': startPoint == null
-            ? null
-            : [startPoint!.lat, startPoint!.lon],
-        'results': [
-          for (final r in results)
-            {
-              'distanceM': r.distanceM,
-              'actualMs': r.actual.inMilliseconds,
-              'expectedMs': r.expected.inMilliseconds,
-              'onPace': r.onPace,
-            },
-        ],
-        // Times are milliseconds relative to the start beep (negative
-        // during the countdown).
-        'fixes': [
-          for (final f in fixes)
-            {
-              't': _ms(f.time),
-              'lat': f.position.lat,
-              'lon': f.position.lon,
-              'acc': f.accuracyM,
-              'spd': f.speedMps,
-              'spdAcc': f.speedAccuracyMps,
-            },
-        ],
-        'samples': [
-          for (final s in samples)
-            {
-              't': s.elapsed.inMilliseconds,
-              'raw': _round(s.rawDistanceM),
-              'dist': _round(s.distanceM),
-            },
-        ],
-      };
+    ],
+    // Times are milliseconds relative to the start beep (negative
+    // during the countdown).
+    'fixes': [
+      for (final f in fixes)
+        {
+          't': _ms(f.time),
+          'lat': f.position.lat,
+          'lon': f.position.lon,
+          'acc': f.accuracyM,
+          'spd': f.speedMps,
+          'spdAcc': f.speedAccuracyMps,
+        },
+    ],
+    'samples': [
+      for (final s in samples)
+        {
+          't': s.elapsed.inMilliseconds,
+          'raw': _round(s.rawDistanceM),
+          'dist': _round(s.distanceM),
+        },
+    ],
+  };
 
   static double _round(double v) => (v * 100).round() / 100;
 
@@ -106,7 +106,9 @@ class RunRecord {
     final name =
         '${stamp}_${plan.distanceM.round()}m${simulated ? '_sim' : ''}.json';
     final file = File('${dir.path}/$name');
-    await file.writeAsString(const JsonEncoder.withIndent(' ').convert(toJson()));
+    await file.writeAsString(
+      const JsonEncoder.withIndent(' ').convert(toJson()),
+    );
     return file;
   }
 }

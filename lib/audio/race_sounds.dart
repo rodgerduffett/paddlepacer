@@ -8,6 +8,9 @@ abstract class RaceSounds {
   void go();
   void onPace();
   void behind();
+
+  /// Crossing the finish line.
+  void finish();
   Future<void> dispose() async {}
 }
 
@@ -15,7 +18,7 @@ abstract class RaceSounds {
 class AssetRaceSounds extends RaceSounds {
   final _players = <String, AudioPlayer>{};
 
-  static const _names = ['tick', 'go', 'chime', 'warning'];
+  static const _names = ['tick', 'go', 'chime', 'warning', 'finish'];
 
   @override
   Future<void> load() async {
@@ -50,6 +53,8 @@ class AssetRaceSounds extends RaceSounds {
   void onPace() => _play('chime');
   @override
   void behind() => _play('warning');
+  @override
+  void finish() => _play('finish');
 
   @override
   Future<void> dispose() async {

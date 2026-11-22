@@ -59,12 +59,17 @@ class GpsMonitor extends ChangeNotifier {
 
     _set(GpsStatus.searching);
     await _sub?.cancel();
-    _sub = Geolocator.getPositionStream(
-            locationSettings: raceLocationSettings(foreground: false))
-        .listen((p) {
-      _accuracyM = p.accuracy;
-      _set(p.accuracy <= readyAccuracyM ? GpsStatus.ready : GpsStatus.searching);
-    }, onError: (Object _) => _set(GpsStatus.serviceDisabled));
+    _sub =
+        Geolocator.getPositionStream(
+          locationSettings: raceLocationSettings(foreground: false),
+        ).listen((p) {
+          _accuracyM = p.accuracy;
+          _set(
+            p.accuracy <= readyAccuracyM
+                ? GpsStatus.ready
+                : GpsStatus.searching,
+          );
+        }, onError: (Object _) => _set(GpsStatus.serviceDisabled));
   }
 
   /// Stops watching (e.g. before the race takes over the GPS).
