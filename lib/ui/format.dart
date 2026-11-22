@@ -9,8 +9,10 @@ String formatRaceTime(Duration d) {
 
 /// Formats a pace difference as +1.2s / -0.4s.
 String formatDelta(Duration d) {
-  final s = d.inMilliseconds / 1000;
-  return '${s >= 0 ? '+' : ''}${s.toStringAsFixed(1)}s';
+  // Round first, so e.g. -0.04 s shows as "0.0s" rather than "-0.0s".
+  final tenths = (d.inMilliseconds / 100).round();
+  if (tenths == 0) return '0.0s';
+  return '${tenths > 0 ? '+' : '-'}${(tenths.abs() / 10).toStringAsFixed(1)}s';
 }
 
 /// Parses "1:30", "1:30.5" or "90" into a duration. Returns null if invalid.

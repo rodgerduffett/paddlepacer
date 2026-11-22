@@ -54,6 +54,27 @@ class ToneSynth {
     });
   }
 
+  /// New personal best: "da-da-da-DAAA" — three quick notes, then a long
+  /// bright major chord. Longer and grander than the finish fanfare.
+  Float64List personalBest() {
+    const note = 0.11, gap = 0.04, chord = 1.0;
+    const intro = 3 * (note + gap);
+    return _render(intro + chord, (t) {
+      if (t < intro) {
+        final local = t % (note + gap);
+        if (local >= note) return 0;
+        final env = _attack(local, 0.003) * _release(local, note, 0.015);
+        return env * (0.7 * _sin(1568, t) + 0.3 * _sin(3136, t)); // G6
+      }
+      final local = t - intro;
+      final env = _attack(local, 0.004) * math.exp(-local * 2.2);
+      return env *
+          (0.40 * _sin(2093, t) + // C7
+              0.30 * _sin(2637, t) + // E7
+              0.30 * _sin(3136, t)); // G7
+    });
+  }
+
   /// "Ready" / "set" countdown tick.
   Float64List tick() {
     const dur = 0.15;

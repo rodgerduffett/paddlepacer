@@ -52,6 +52,10 @@ class RaceSession extends ChangeNotifier {
   /// How far behind plan still counts as on pace.
   final Duration margin;
 
+  /// The athlete's personal best at this distance (null if none, or for
+  /// practice). Finishing faster plays the personal-best fanfare.
+  final Duration? personalBest;
+
   /// Tick at the very start of the countdown too: when the countdown
   /// starts by itself (sets), the athlete needs to hear that it has begun.
   final bool announceCountdown;
@@ -68,6 +72,7 @@ class RaceSession extends ChangeNotifier {
   final List<Timer> _timers = [];
   Timer? _ticker;
   bool _recordingAfterFinish = false;
+  bool _newPersonalBest = false;
 
   RaceSession({
     required this.plan,
@@ -82,6 +87,7 @@ class RaceSession extends ChangeNotifier {
     this.useSpeedFilter = false,
     this.margin = Duration.zero,
     this.announceCountdown = false,
+    this.personalBest,
   });
 
   RacePhase get phase => _phase;
@@ -91,11 +97,18 @@ class RaceSession extends ChangeNotifier {
   double get distanceM => _tracker?.distanceM ?? 0;
   DateTime? get startTime => _startTime;
 
+  /// True if this run beat [personalBest].
+  bool get newPersonalBest => _newPersonalBest;
+
   /// True during the silent recording period after the finish.
   bool get recordingAfterFinish => _recordingAfterFinish;
 
   /// Everything about this run so far, for saving.
-  RunRecord? toRecord({required bool simulated, String? setId}) {
+  RunRecord? toRecord({
+    required bool simulated,
+    String? setId,
+    bool personalBest = false,
+  }) {
     final start = _startTime;
     if (start == null) return null;
     return RunRecord(
@@ -110,6 +123,7 @@ class RaceSession extends ChangeNotifier {
       samples: List.of(samples),
       setId: setId,
       margin: margin,
+      personalBest: personalBest,
     );
   }
 
@@ -197,7 +211,13 @@ class RaceSession extends ChangeNotifier {
         if (crossed.isNotEmpty) {
           // If one fix crosses two checkpoints, only the latest matters.
           if (_tracker!.finished) {
-            sounds.finish();
+            final pb = personalBest;
+            if (pb != null && crossed.last.actual < pb) {
+              _newPersonalBest = true;
+              sounds.personalBest();
+            } else {
+              sounds.finish();
+            }
           } else {
             crossed.last.onPace ? sounds.onPace() : sounds.behind();
           }

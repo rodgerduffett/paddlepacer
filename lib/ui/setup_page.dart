@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../core/profile.dart';
 import '../location/gps_monitor.dart';
 import '../profiles/profile_store.dart';
+import '../race/personal_bests.dart';
 import '../race/run_history.dart';
 import 'day_runs_page.dart';
 import 'profile_editor_page.dart';
+import 'format.dart';
 import 'gps_status_tile.dart';
 import 'race_page.dart';
 import 'ready_page.dart';
@@ -58,6 +60,12 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   final _store = ProfileStore();
   final _history = RunHistory();
   final _sets = RunSets();
+  final _pbs = PersonalBests();
+  PersonalBest? _pb;
+  bool _chasePb = false;
+
+  /// Racing the personal best: its time and shape replace target/profile.
+  bool get _chasing => _chasePb && _pb != null;
   List<PaceProfile> _profiles = ProfileStore.builtInsFor(500);
   PaceProfile _profile = ProfileStore.builtInsFor(500).first;
 
@@ -75,6 +83,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     if (!_simulate) _gps.start();
     _loadProfiles();
+    _loadPb();
   }
 
   Future<void> _loadProfiles({String? select}) async {
@@ -85,6 +94,12 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       _profiles = all;
       _profile = all.firstWhere((p) => p.name == want, orElse: () => all.first);
     });
+  }
+
+  Future<void> _loadPb() async {
+    final pb = await _pbs.forDistance(_distance);
+    if (!mounted) return;
+    setState(() => _pb = pb);
   }
 
   Future<void> _editProfile() async {
@@ -124,8 +139,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   /// The settings that define a set; changing any of them starts a new one.
   String _signature(Duration target) => RunSets.signature(
     distanceM: _distance,
-    target: target,
-    profileName: _profile.name,
+    target: _chasing ? Duration.zero : target,
+    profileName: _chasing ? PersonalBest.profileName : _profile.name,
     intervalM: _interval,
     simulated: _simulate,
     margin: _margin,
@@ -150,10 +165,10 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
 
   /// Opens the Ready screen: big START / Back buttons for use in the boat.
   Future<void> _start() async {
-    final target = _targetTime;
+    final target = _chasing ? _pb!.time : _targetTime;
     if (target == null) return;
     final plan = RacePlan(
-      profile: _profile,
+      profile: _chasing ? _pb!.toProfile() : _profile,
       distanceM: _distance,
       targetTime: target,
     );
@@ -173,15 +188,18 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           reps: _reps,
           rest: _rest,
           margin: _margin,
+          personalBests: _pbs,
+          chasePersonalBest: _chasing,
         ),
       ),
     );
+    await _loadPb(); // the session may have set a new one
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final targetValid = _targetTime != null;
+    final targetValid = _chasing || _targetTime != null;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Pacemaker'),
@@ -216,41 +234,77 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               }
               // Profiles are per event; keep the same name if there is one.
               _loadProfiles(select: _profile.name);
+              _loadPb();
             }),
           ),
-          const SizedBox(height: 24),
-          TargetTimeField(
-            value: _targetValue,
-            onChanged: (d) => setState(() {
-              _targetTime = d;
-              if (d != null) _targetValue = d;
-            }),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: Icon(
+              Icons.emoji_events,
+              color: _pb != null ? Colors.amber.shade700 : null,
+            ),
+            title: const Text('Chase my personal best'),
+            subtitle: Text(
+              _pb == null
+                  ? 'No personal best yet at ${_distance.round()} m: '
+                        'finish a run to set one'
+                  : 'PB ${formatRaceTime(_pb!.time)} · ${_shortDate(_pb!.achieved)}'
+                        '${_chasing ? '\nTarget and pacing follow your PB; a new PB becomes the next target' : ''}',
+            ),
+            value: _chasing,
+            onChanged: _pb == null ? null : (v) => setState(() => _chasePb = v),
           ),
-          const SizedBox(height: 24),
-          Text('Pace profile', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: _profile.name,
-                  items: [
-                    for (final p in _profiles)
-                      DropdownMenuItem(value: p.name, child: Text(p.name)),
-                  ],
-                  onChanged: (name) => setState(() {
-                    _profile = _profiles.firstWhere((p) => p.name == name);
-                  }),
-                ),
+          const SizedBox(height: 12),
+          // Chasing the PB: target and profile come from it.
+          IgnorePointer(
+            ignoring: _chasing,
+            child: Opacity(
+              opacity: _chasing ? 0.4 : 1,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TargetTimeField(
+                    value: _targetValue,
+                    onChanged: (d) => setState(() {
+                      _targetTime = d;
+                      if (d != null) _targetValue = d;
+                    }),
+                  ),
+                  const SizedBox(height: 24),
+                  Text('Pace profile', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButton<String>(
+                          isExpanded: true,
+                          value: _profile.name,
+                          items: [
+                            for (final p in _profiles)
+                              DropdownMenuItem(
+                                value: p.name,
+                                child: Text(p.name),
+                              ),
+                          ],
+                          onChanged: (name) => setState(() {
+                            _profile = _profiles.firstWhere(
+                              (p) => p.name == name,
+                            );
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: _editProfile,
+                        icon: const Icon(Icons.tune),
+                        label: const Text('Edit'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              FilledButton.tonalIcon(
-                onPressed: _editProfile,
-                icon: const Icon(Icons.tune),
-                label: const Text('Edit'),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 24),
           Text('Feedback every', style: theme.textTheme.titleMedium),
@@ -437,3 +491,21 @@ class _Stepper extends StatelessWidget {
     );
   }
 }
+
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _shortDate(DateTime t) =>
+    '${t.day} ${_monthNames[t.month - 1]} ${t.year}';

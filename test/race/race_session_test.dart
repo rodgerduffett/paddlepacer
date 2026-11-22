@@ -27,6 +27,8 @@ class RecordingSounds extends RaceSounds {
   void behind() => _rec('warning');
   @override
   void finish() => _rec('finish');
+  @override
+  void personalBest() => _rec('pb');
 }
 
 /// A clock driven by fake_async's virtual time.
@@ -219,6 +221,39 @@ void main() {
     expect(session.results.every((r) => r.onPace), isTrue);
     expect(session.results.every((r) => r.delta > Duration.zero), isTrue);
   });
+
+  for (final (pbSeconds, expected) in [(115, 'pb'), (110, 'finish')]) {
+    test(
+      'finishing in ${expected == 'pb' ? 'under' : 'over'} the PB plays $expected',
+      () {
+        late RecordingSounds sounds;
+        late RaceSession session;
+        fakeAsync((fake) {
+          final clock = FakeClock(fake, origin);
+          sounds = RecordingSounds(clock, origin);
+          session = RaceSession(
+            plan: plan,
+            checkpoints: plan.checkpointsEvery(100),
+            // On plan: finishes in ~110 s.
+            source: SimulatedFixSource(
+              plan: plan,
+              clock: clock,
+              gpsNoiseM: 0,
+              speedNoiseMps: 0,
+              seed: 1,
+            ),
+            sounds: sounds,
+            clock: clock,
+            personalBest: Duration(seconds: pbSeconds),
+          );
+          session.start();
+          fake.elapse(const Duration(minutes: 3));
+        });
+        expect(sounds.played.last.$2, expected);
+        expect(session.newPersonalBest, expected == 'pb');
+      },
+    );
+  }
 
   test('cancel stops everything', () {
     fakeAsync((fake) {

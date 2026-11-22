@@ -25,6 +25,9 @@ class RunRecord {
 
   /// How far behind plan still counted as on pace.
   final Duration margin;
+
+  /// This run set a new personal best for its distance.
+  final bool personalBest;
   final List<CheckpointResult> results;
   final List<GpsFix> fixes;
   final List<TrackSample> samples;
@@ -41,6 +44,7 @@ class RunRecord {
     required this.samples,
     this.setId,
     this.margin = Duration.zero,
+    this.personalBest = false,
   });
 
   int _ms(DateTime t) => t.difference(startTime).inMilliseconds;
@@ -50,6 +54,7 @@ class RunRecord {
     'startTime': startTime.toUtc().toIso8601String(),
     'simulated': simulated,
     'setId': setId,
+    'personalBest': personalBest,
     'completed': completed,
     'plan': {
       'distanceM': plan.distanceM,

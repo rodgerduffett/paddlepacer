@@ -13,10 +13,15 @@ void main() {
       'tick': synth.tick(),
       'go': synth.go(),
       'finish': synth.finish(),
+      'pb': synth.personalBest(),
     };
     tones.forEach((name, s) {
       final secs = s.length / synth.sampleRate;
-      expect(secs, inInclusiveRange(0.1, 1.0), reason: name);
+      expect(
+        secs,
+        inInclusiveRange(0.1, name == 'pb' ? 2.0 : 1.0),
+        reason: name,
+      );
       final peak = s.map((v) => v.abs()).reduce((a, b) => a > b ? a : b);
       expect(peak, closeTo(0.98, 1e-9), reason: name);
     });

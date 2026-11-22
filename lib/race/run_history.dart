@@ -39,6 +39,12 @@ class RunSummary {
   final List<double> checkpointsM;
   final List<SavedCheckpoint> results;
 
+  /// How far behind plan still counted as on pace.
+  final Duration margin;
+
+  /// This run set a new personal best.
+  final bool personalBest;
+
   /// Direction of travel (degrees clockwise from north), from the start
   /// point to the furthest point reached; null if unknown.
   final double? headingDeg;
@@ -56,6 +62,8 @@ class RunSummary {
     required this.checkpointsM,
     required this.results,
     required this.headingDeg,
+    this.margin = Duration.zero,
+    this.personalBest = false,
   });
 
   SavedCheckpoint? get finish =>
@@ -94,6 +102,8 @@ class RunSummary {
       ],
       results: results,
       headingDeg: _heading(j),
+      margin: Duration(milliseconds: plan['marginMs'] as int? ?? 0),
+      personalBest: j['personalBest'] as bool? ?? false,
     );
   }
 

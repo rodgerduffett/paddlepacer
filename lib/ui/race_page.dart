@@ -7,6 +7,7 @@ import '../core/race_tracker.dart';
 import '../location/device_fix_source.dart';
 import '../location/fix_source.dart';
 import '../location/simulated_fix_source.dart';
+import '../race/personal_bests.dart';
 import '../race/race_session.dart';
 import 'format.dart';
 
@@ -17,7 +18,15 @@ class RunOutcome {
   /// True if the run reached the finish (not abandoned or failed).
   final bool finished;
 
-  const RunOutcome(this.results, {required this.finished});
+  /// True if the run set a new personal best (including the first
+  /// completed run at a distance).
+  final bool personalBest;
+
+  const RunOutcome(
+    this.results, {
+    required this.finished,
+    this.personalBest = false,
+  });
 }
 
 class SimulationSettings {
@@ -47,6 +56,12 @@ class RacePage extends StatefulWidget {
   /// Started automatically (sets): tick at the start of the countdown.
   final bool autoStarted;
 
+  /// Where personal bests are kept (null: don't track, e.g. in tests).
+  final PersonalBests? personalBests;
+
+  /// Current personal best at this distance, for the fanfare.
+  final Duration? personalBestTime;
+
   const RacePage({
     super.key,
     required this.plan,
@@ -57,6 +72,8 @@ class RacePage extends StatefulWidget {
     this.setId,
     this.margin = Duration.zero,
     this.autoStarted = false,
+    this.personalBests,
+    this.personalBestTime,
   });
 
   @override
@@ -66,7 +83,6 @@ class RacePage extends StatefulWidget {
 class _RacePageState extends State<RacePage> {
   late final RaceSession _session;
   final _sounds = AssetRaceSounds();
-  bool _saved = false;
   String? _savedName;
 
   bool get _simulated => widget.simulation != null;
@@ -97,6 +113,7 @@ class _RacePageState extends State<RacePage> {
       countdown: widget.countdown,
       margin: widget.margin,
       announceCountdown: widget.autoStarted,
+      personalBest: widget.simulation == null ? widget.personalBestTime : null,
     );
     _session.addListener(_onSessionChanged);
     _sounds.load().then((_) {
@@ -127,24 +144,48 @@ class _RacePageState extends State<RacePage> {
       RunOutcome(
         List.of(_session.results),
         finished: _session.phase == RacePhase.finished,
+        personalBest: _newPersonalBest,
       ),
     );
   }
 
   /// Saves the run once, whether finished, failed or abandoned mid-race.
-  Future<void> _save() async {
-    if (_saved) return;
+  Future<void>? _saving;
+  bool _newPersonalBest = false;
+
+  /// Saves the run once; every caller waits for the same save.
+  Future<void> _save() => _saving ??= _doSave();
+
+  Future<void> _doSave() async {
+    final finished = _session.phase == RacePhase.finished;
+    final results = _session.results;
+    final pbs = widget.personalBests;
+    // A finished real run is a personal best if it beats the stored one
+    // (or is the first at this distance).
+    var isPb = false;
+    if (pbs != null && !_simulated && finished && results.isNotEmpty) {
+      try {
+        isPb = await pbs.wouldBeBest(
+          widget.plan.distanceM,
+          results.last.actual,
+        );
+      } catch (_) {}
+    }
     final record = _session.toRecord(
       simulated: _simulated,
       setId: widget.setId,
+      personalBest: isPb,
     );
     if (record == null) return; // never got past the countdown
-    _saved = true;
     try {
       final file = await record.save();
-      if (mounted) {
-        setState(() => _savedName = file.uri.pathSegments.last);
+      final name = file.uri.pathSegments.last;
+      if (isPb && pbs != null) {
+        final pb = personalBestFromRunJson(name, record.toJson());
+        if (pb != null) await pbs.offer(pb);
+        _newPersonalBest = true;
       }
+      if (mounted) setState(() => _savedName = name);
     } catch (e) {
       if (mounted) setState(() => _savedName = 'not saved: $e');
     }

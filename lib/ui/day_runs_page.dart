@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../race/run_history.dart';
-import '../race/run_share.dart';
+import 'share_preview_page.dart';
 import 'format.dart';
 
 /// Fun names for the day's runs, shown on the button and in the title.
@@ -103,9 +103,8 @@ class _DayRunsPageState extends State<DayRunsPage> {
         actions: [
           if (sets != null && sets.isNotEmpty)
             IconButton(
-              onPressed: () => shareRuns([
-                for (final s in sets.reversed) ...s.runs,
-              ], subject: "Pacemaker: today's runs"),
+              onPressed: () =>
+                  _openShare(context, [for (final s in sets.reversed) s.runs]),
               icon: const Icon(Icons.share),
               tooltip: "Share all today's runs",
             ),
@@ -179,7 +178,7 @@ class _SetCard extends StatelessWidget {
                 if (f.simulated) const _Tag('practice'),
                 if (current) const _Tag('current'),
                 IconButton(
-                  onPressed: () => shareRuns(set.runs),
+                  onPressed: () => _openShare(context, [set.runs]),
                   icon: const Icon(Icons.share),
                   tooltip: 'Share this set',
                   visualDensity: VisualDensity.compact,
@@ -253,6 +252,15 @@ class _RunRow extends StatelessWidget {
                   ),
                 ),
               const Spacer(),
+              if (run.personalBest)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Icon(
+                    Icons.emoji_events,
+                    size: 22,
+                    color: Colors.amber.shade700,
+                  ),
+                ),
               Text(
                 fin != null
                     ? '${formatRaceTime(fin.actual)}  ${formatDelta(fin.delta)}'
@@ -333,6 +341,12 @@ class _Tag extends StatelessWidget {
       ),
     );
   }
+}
+
+void _openShare(BuildContext context, List<List<RunSummary>> sets) {
+  Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => SharePreviewPage(sets: sets)));
 }
 
 String _clock(DateTime t) =>

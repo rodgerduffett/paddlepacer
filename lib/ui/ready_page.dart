@@ -6,6 +6,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../core/profile.dart';
 import '../core/race_tracker.dart';
 import '../location/gps_monitor.dart';
+import '../race/personal_bests.dart';
 import '../race/run_history.dart';
 import 'day_runs_page.dart';
 import 'format.dart';
@@ -48,6 +49,13 @@ class ReadyPage extends StatefulWidget {
   /// Must match the race's post-finish recording, which is part of the rest.
   final Duration postFinishRecording;
 
+  /// Personal bests (null: not tracked, e.g. in tests).
+  final PersonalBests? personalBests;
+
+  /// Race against the personal best: target and profile come from it, and
+  /// a new PB becomes the target for the next rep.
+  final bool chasePersonalBest;
+
   const ReadyPage({
     super.key,
     required this.plan,
@@ -62,6 +70,8 @@ class ReadyPage extends StatefulWidget {
     this.rest = const Duration(minutes: 2),
     this.margin = Duration.zero,
     this.postFinishRecording = const Duration(seconds: 10),
+    this.personalBests,
+    this.chasePersonalBest = false,
   });
 
   @override
@@ -70,6 +80,11 @@ class ReadyPage extends StatefulWidget {
 
 class _ReadyPageState extends State<ReadyPage> {
   List<CheckpointResult>? _last;
+  bool _lastWasPb = false;
+
+  /// The plan for the next run (changes when chasing a PB that improves).
+  late RacePlan _plan = widget.plan;
+  PersonalBest? _pb;
   int _runsInSet = 0;
   int _runsHere = 0;
   String? _setId;
@@ -97,6 +112,24 @@ class _ReadyPageState extends State<ReadyPage> {
     super.initState();
     _setWakelock(true);
     _loadSet();
+    _loadPb();
+  }
+
+  Future<void> _loadPb() async {
+    final store = widget.personalBests;
+    if (store == null) return;
+    final pb = await store.forDistance(widget.plan.distanceM);
+    if (!mounted) return;
+    setState(() {
+      _pb = pb;
+      if (widget.chasePersonalBest && pb != null) {
+        _plan = RacePlan(
+          profile: pb.toProfile(),
+          distanceM: pb.distanceM,
+          targetTime: pb.time,
+        );
+      }
+    });
   }
 
   @override
@@ -183,7 +216,7 @@ class _ReadyPageState extends State<ReadyPage> {
     final outcome = await Navigator.of(context).push<RunOutcome>(
       MaterialPageRoute(
         builder: (_) => RacePage(
-          plan: widget.plan,
+          plan: _plan,
           checkpoints: widget.checkpoints,
           countdown: widget.countdown,
           simulation: widget.simulation,
@@ -191,6 +224,8 @@ class _ReadyPageState extends State<ReadyPage> {
           setId: _setId,
           margin: widget.margin,
           autoStarted: auto,
+          personalBests: widget.personalBests,
+          personalBestTime: _pb?.time,
         ),
       ),
     );
@@ -200,6 +235,7 @@ class _ReadyPageState extends State<ReadyPage> {
     setState(() {
       if (results.isNotEmpty) {
         _last = results;
+        _lastWasPb = outcome?.personalBest ?? false;
         _runsHere++;
       }
       if (!_isSet) return;
@@ -215,6 +251,7 @@ class _ReadyPageState extends State<ReadyPage> {
         _startRest();
       }
     });
+    if (outcome?.personalBest ?? false) await _loadPb();
     if (results.isNotEmpty) await _loadSet();
   }
 
@@ -222,7 +259,7 @@ class _ReadyPageState extends State<ReadyPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final gps = widget.gps;
-    final plan = widget.plan;
+    final plan = _plan;
 
     return Scaffold(
       body: SafeArea(
@@ -233,7 +270,8 @@ class _ReadyPageState extends State<ReadyPage> {
             children: [
               Text(
                 '${_isSet ? '${widget.reps} × ' : ''}${plan.distanceM.round()} m'
-                '  ·  target ${formatRaceTime(plan.targetTime)}'
+                '  ·  ${widget.chasePersonalBest ? 'PB' : 'target'} '
+                '${formatRaceTime(plan.targetTime)}'
                 '${widget.simulation != null ? '  ·  practice' : ''}',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge,
@@ -256,6 +294,7 @@ class _ReadyPageState extends State<ReadyPage> {
                   run: _runsInSet,
                   onTap: _openDay,
                   complete: _last!.length == widget.checkpoints.length,
+                  personalBest: _lastWasPb,
                 ),
               const SizedBox(height: 12),
               Expanded(
@@ -413,12 +452,14 @@ class _LastRun extends StatelessWidget {
   /// False if the run was abandoned before the finish.
   final bool complete;
   final VoidCallback onTap;
+  final bool personalBest;
 
   const _LastRun({
     required this.results,
     required this.run,
     required this.complete,
     required this.onTap,
+    this.personalBest = false,
   });
 
   @override
@@ -438,12 +479,30 @@ class _LastRun extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    complete
-                        ? 'Run $run'
-                        : 'Run $run · stopped at ${last.distanceM.round()} m',
-                    style: theme.textTheme.titleMedium,
-                  ),
+                  if (personalBest)
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.emoji_events,
+                          color: Colors.amber.shade700,
+                          size: 28,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'New PB!',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    Text(
+                      complete
+                          ? 'Run $run'
+                          : 'Run $run · stopped at ${last.distanceM.round()} m',
+                      style: theme.textTheme.titleMedium,
+                    ),
                   Text(
                     '${formatRaceTime(last.actual)}  ${formatDelta(last.delta)}',
                     style: theme.textTheme.headlineSmall?.copyWith(

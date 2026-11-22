@@ -14,6 +14,7 @@ void main() {
     'tick': synth.tick(),
     'go': synth.go(),
     'finish': synth.finish(),
+    'pb': synth.personalBest(),
   };
   sounds.forEach((name, samples) {
     final file = File('${dir.path}/$name.wav')

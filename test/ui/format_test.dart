@@ -11,6 +11,8 @@ void main() {
   test('formatDelta', () {
     expect(formatDelta(const Duration(milliseconds: 1240)), '+1.2s');
     expect(formatDelta(const Duration(milliseconds: -400)), '-0.4s');
+    expect(formatDelta(const Duration(milliseconds: -40)), '0.0s');
+    expect(formatDelta(const Duration(milliseconds: 49)), '0.0s');
   });
 
   test('parseRaceTime', () {
