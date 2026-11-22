@@ -22,11 +22,24 @@ class SectionProfile {
   /// Section boundaries (as fractions) for a race of [distanceM]: fine at
   /// the start, then two or three long sections to the finish, where speed
   /// changes slowly. E.g. 500m → 0 | 10 | 25 | 50 | 100 | 225 | 375 | 500.
+  ///
+  /// From 1000m up, the rest is split at 25/50/75/87.5% instead, to show
+  /// the fade from the early peak and the small kick in the last quarter
+  /// (1000m → … 100 | 250 | 500 | 750 | 875 | 1000).
   static List<double> boundariesFor(double distanceM) {
     final start = [
       for (final b in startBoundariesM)
         if (b < 0.6 * distanceM) b,
     ];
+    if (distanceM >= 1000) {
+      final metres = [
+        0.0,
+        ...start,
+        for (final f in const [0.25, 0.5, 0.75, 0.875]) f * distanceM,
+        distanceM,
+      ];
+      return [for (final m in metres) m / distanceM];
+    }
     final from = start.isEmpty ? 0.0 : start.last;
     final rest = distanceM <= 200 ? 2 : 3;
     final metres = [0.0, ...start];

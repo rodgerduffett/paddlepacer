@@ -27,6 +27,17 @@ void main() {
     });
   }
 
+  test('1000m study profile shows the kick in the last quarter', () {
+    final p = ResearchProfiles.forDistance(1000).single;
+    final v = SectionProfile.fromPaceProfile(
+      p,
+      SectionProfile.boundariesFor(1000),
+    ).speeds;
+    // Sections: ... 500-750, 750-875 (kick), 875-1000.
+    expect(v[7], greaterThan(v[6]));
+    expect(v[7], greaterThan(v[8]));
+  });
+
   test('no study profile for other events', () {
     expect(ResearchProfiles.forDistance(100), isEmpty);
     expect(ResearchProfiles.forDistance(200), isEmpty);

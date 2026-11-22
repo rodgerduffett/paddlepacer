@@ -59,7 +59,7 @@ void main() {
     expect(metres(100), [0, 10, 25, 50, 75, 100]);
     expect(metres(200), [0, 10, 25, 50, 100, 150, 200]);
     expect(metres(500), [0, 10, 25, 50, 100, 225, 375, 500]);
-    expect(metres(1000), [0, 10, 25, 50, 100, 400, 700, 1000]);
+    expect(metres(1000), [0, 10, 25, 50, 100, 250, 500, 750, 875, 1000]);
   });
 
   test('generic sprint per distance: slow start, peak, gentle decline', () {
