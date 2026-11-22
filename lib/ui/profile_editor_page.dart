@@ -191,7 +191,9 @@ class _ProfileEditorPageState extends State<ProfileEditorPage> {
           ],
         ),
         body: ListView(
-          padding: const EdgeInsets.all(16),
+          padding:
+              const EdgeInsets.all(16) +
+              MediaQuery.paddingOf(context).copyWith(top: 0),
           children: [
             TextField(
               controller: _name,

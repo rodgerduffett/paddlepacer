@@ -139,7 +139,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     return Scaffold(
       appBar: AppBar(title: const Text('Pacemaker')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding:
+            const EdgeInsets.all(16) +
+            MediaQuery.paddingOf(context).copyWith(top: 0),
         children: [
           Text('Event', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
