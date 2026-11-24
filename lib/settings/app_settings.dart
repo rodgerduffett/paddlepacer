@@ -40,6 +40,11 @@ class AppSettings {
 
   Future<void> setYourName(String name) => _set('name', name.trim());
 
+  /// Whether the first-run guide has been shown.
+  Future<bool> seenHelp() async => (await _read())['seenHelp'] == true;
+
+  Future<void> setSeenHelp() => _set('seenHelp', true);
+
   /// Last wind/water conditions entered, to start from next time.
   Future<Conditions> conditions() async =>
       Conditions.fromJson((await _read())['conditions']) ?? const Conditions();

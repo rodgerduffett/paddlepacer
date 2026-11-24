@@ -13,6 +13,7 @@ import 'day_runs_page.dart';
 import 'profile_editor_page.dart';
 import 'format.dart';
 import 'gps_status_tile.dart';
+import 'help_page.dart';
 import 'personal_bests_page.dart';
 import 'profile_message.dart';
 import 'splits_profile_page.dart';
@@ -90,7 +91,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (!_simulate) _gps.start();
+    _firstRunThenGps();
     _loadProfiles();
     _loadPb();
     _settings.conditions().then((c) {
@@ -140,6 +141,24 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     }
     _loadProfiles(select: p.name, applyTarget: true);
   }
+
+  /// First run: show the guide before Android asks for location, so the
+  /// request makes sense. Then start watching the GPS.
+  Future<void> _firstRunThenGps() async {
+    if (!await _settings.seenHelp()) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const HelpPage(firstRun: true)));
+      await _settings.setSeenHelp();
+    }
+    if (mounted && !_simulate) _gps.start();
+  }
+
+  void _openHelp() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => const HelpPage()));
 
   Future<void> _loadPb() async {
     final pb = await _pbs.forDistance(_distance);
@@ -279,6 +298,11 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
             onPressed: _openPbs,
             icon: const Icon(Icons.emoji_events),
             tooltip: 'Personal bests',
+          ),
+          IconButton(
+            onPressed: _openHelp,
+            icon: const Icon(Icons.help_outline),
+            tooltip: 'How it works',
           ),
         ],
       ),
