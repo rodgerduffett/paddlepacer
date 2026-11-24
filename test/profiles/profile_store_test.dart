@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pacemaker/core/championship_profiles.dart';
 import 'package:pacemaker/core/profile.dart';
 import 'package:pacemaker/profiles/profile_store.dart';
 
@@ -25,6 +26,7 @@ void main() {
       'Generic sprint',
       "Women's K1 500 (study mean)",
       'Even pace',
+      ...ChampionshipProfiles.names,
     ]);
     // Events without a study profile just get the two generic ones.
     expect((await store.loadFor(200)).map((p) => p.name), [
@@ -86,7 +88,10 @@ void main() {
 
   test('survives a corrupt file', () async {
     await File('${dir.path}/profiles.json').writeAsString('not json');
-    expect(await store.loadFor(500), hasLength(3));
+    expect(
+      await store.loadFor(500),
+      hasLength(ProfileStore.builtInsFor(500).length),
+    );
   });
 
   test('keeps target, author, note and kind; finds free names', () async {

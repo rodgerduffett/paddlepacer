@@ -44,14 +44,14 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     1000.0: [20, 50, 100, 250, 500],
   };
   static final _defaultIntervals = <double, double>{
-    100.0: 25,
-    200.0: 50,
-    500.0: 100,
-    1000.0: 100,
+    100.0: 20,
+    200.0: 20,
+    500.0: 20,
+    1000.0: 20,
   };
 
   double _distance = 500;
-  double _interval = 100;
+  double _interval = 20;
   Duration _targetValue = _defaultTargets[500.0]!;
   Duration? _targetTime = _defaultTargets[500.0]!;
   int _countdownS = 15;

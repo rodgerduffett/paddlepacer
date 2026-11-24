@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import '../core/championship_profiles.dart';
 import '../core/profile.dart';
 import '../core/research_profiles.dart';
 import '../core/section_profile.dart';
@@ -27,12 +28,14 @@ class ProfileStore {
     ).toPaceProfile(genericSprintName, distanceM: distanceM),
     ...ResearchProfiles.forDistance(distanceM),
     PaceProfile.even(),
+    ...ChampionshipProfiles.forDistance(distanceM),
   ];
 
   static bool isBuiltIn(String name) =>
       name == genericSprintName ||
       name == evenPaceName ||
-      ResearchProfiles.names.contains(name);
+      ResearchProfiles.names.contains(name) ||
+      ChampionshipProfiles.names.contains(name);
 
   Future<File> _file() async => File('${(await _dir()).path}/profiles.json');
 
