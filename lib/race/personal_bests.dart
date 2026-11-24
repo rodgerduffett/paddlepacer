@@ -201,7 +201,11 @@ class PersonalBests {
 /// The PB candidate a saved run represents, or null if it can't be one
 /// (practice, not finished, no results).
 PersonalBest? personalBestFromRunJson(String fileName, Map<String, dynamic> j) {
-  if (j['simulated'] == true || j['completed'] != true) return null;
+  if (j['simulated'] == true ||
+      j['completed'] != true ||
+      j['falseStart'] == true) {
+    return null;
+  }
   final results = j['results'] as List<dynamic>? ?? const [];
   if (results.isEmpty) return null;
   final plan = j['plan'] as Map<String, dynamic>;

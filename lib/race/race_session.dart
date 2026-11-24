@@ -37,6 +37,15 @@ class RaceSession extends ChangeNotifier {
   /// start point, after the athlete has settled on the line.
   final Duration startAveragingWindow;
 
+  /// Moving further than this across [startAveragingWindow] counts as not
+  /// settled: the start point is then interpolated to the beep instead.
+  final double startMovementM;
+
+  /// Moving further than this in the [startAveragingWindow] before the beep
+  /// is a false start (a DQ in a real race). Allows for GPS wobble and a
+  /// little drift; a boat rolling up to the line goes well past it.
+  final double falseStartM;
+
   /// After the finish, keep recording GPS (silently) for this long. For
   /// calibration: walk on, stop exactly on the real finish mark and stand
   /// still, and the run file shows where the app placed that mark.
@@ -73,6 +82,7 @@ class RaceSession extends ChangeNotifier {
   Timer? _ticker;
   bool _recordingAfterFinish = false;
   bool _newPersonalBest = false;
+  bool _falseStart = false;
 
   RaceSession({
     required this.plan,
@@ -83,6 +93,8 @@ class RaceSession extends ChangeNotifier {
     this.countdown = const Duration(seconds: 15),
     this.countdownTicks = const [Duration(seconds: 4), Duration(seconds: 2)],
     this.startAveragingWindow = const Duration(seconds: 5),
+    this.startMovementM = 2.0,
+    this.falseStartM = 3.0,
     this.postFinishRecording = const Duration(seconds: 10),
     this.useSpeedFilter = false,
     this.margin = Duration.zero,
@@ -97,6 +109,9 @@ class RaceSession extends ChangeNotifier {
   double get distanceM => _tracker?.distanceM ?? 0;
   DateTime? get startTime => _startTime;
 
+  /// True if the boat was moving at the start (see [falseStartM]).
+  bool get falseStart => _falseStart;
+
   /// True if this run beat [personalBest].
   bool get newPersonalBest => _newPersonalBest;
 
@@ -108,6 +123,7 @@ class RaceSession extends ChangeNotifier {
     required bool simulated,
     String? setId,
     bool personalBest = false,
+    Map<String, Object?>? conditions,
   }) {
     final start = _startTime;
     if (start == null) return null;
@@ -124,6 +140,8 @@ class RaceSession extends ChangeNotifier {
       setId: setId,
       margin: margin,
       personalBest: personalBest,
+      falseStart: _falseStart,
+      conditions: conditions,
     );
   }
 
@@ -171,16 +189,59 @@ class RaceSession extends ChangeNotifier {
     _startTime = now;
     source.raceStarted(now);
     _phase = RacePhase.racing;
-    if (_lineFixes.isNotEmpty) _beginTracking();
-    // Otherwise the first fix after the beep becomes the start point.
+    // Sitting still on the line: average the recent fixes for the start
+    // point. Moving (drifting or rolling up to the line): wait for the
+    // first fix after the beep and interpolate where the boat was at the
+    // beep, since an average would sit metres behind it.
+    _falseStart = _movedAtStart() > falseStartM;
+    if (_lineFixes.isNotEmpty && !_movingAtStart()) _beginTracking();
     notifyListeners();
   }
 
-  void _beginTracking() {
+  List<GpsFix> get _settlingFixes {
     final windowStart = _startTime!.subtract(startAveragingWindow);
-    final settled = _lineFixes.where((f) => !f.time.isBefore(windowStart));
-    final usable = settled.isNotEmpty ? settled : [_lineFixes.last];
-    final startPoint = meanPosition(usable.map((f) => f.position));
+    return [
+      for (final f in _lineFixes)
+        if (!f.time.isBefore(windowStart)) f,
+    ];
+  }
+
+  /// Whether the boat moved more than [startMovementM] across the
+  /// averaging window (e.g. drifting, or rolling up to the line).
+  bool _movingAtStart() => _movedAtStart() > startMovementM;
+
+  /// How far the boat moved (metres) across the settling window.
+  double _movedAtStart() {
+    final w = _settlingFixes;
+    if (w.length < 2) return 0;
+    return haversineM(w.first.position, w.last.position);
+  }
+
+  /// Start point: the average of the settling fixes, or — with [after], the
+  /// first fix after the beep — the position interpolated to the beep.
+  void _beginTracking({GpsFix? after}) {
+    final LatLng startPoint;
+    final before = _lineFixes.isEmpty ? null : _lineFixes.last;
+    if (after != null && before != null) {
+      final span = after.time.difference(before.time).inMicroseconds;
+      final f = span <= 0
+          ? 1.0
+          : (_startTime!.difference(before.time).inMicroseconds / span).clamp(
+              0.0,
+              1.0,
+            );
+      startPoint = LatLng(
+        before.position.lat + (after.position.lat - before.position.lat) * f,
+        before.position.lon + (after.position.lon - before.position.lon) * f,
+      );
+    } else if (after != null) {
+      startPoint = after.position;
+    } else {
+      final w = _settlingFixes;
+      startPoint = meanPosition(
+        (w.isNotEmpty ? w : [_lineFixes.last]).map((f) => f.position),
+      );
+    }
     _startPoint = startPoint;
     _tracker = RaceTracker(
       plan: plan,
@@ -203,16 +264,14 @@ class RaceSession extends ChangeNotifier {
         _lineFixes.add(fix);
       case RacePhase.racing:
         if (_tracker == null) {
-          _lineFixes.add(fix);
-          _beginTracking();
-          return;
+          _beginTracking(after: fix);
         }
         final crossed = _tracker!.addFix(fix);
         if (crossed.isNotEmpty) {
           // If one fix crosses two checkpoints, only the latest matters.
           if (_tracker!.finished) {
             final pb = personalBest;
-            if (pb != null && crossed.last.actual < pb) {
+            if (pb != null && !_falseStart && crossed.last.actual < pb) {
               _newPersonalBest = true;
               sounds.personalBest();
             } else {

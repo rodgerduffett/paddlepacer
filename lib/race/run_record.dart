@@ -28,6 +28,12 @@ class RunRecord {
 
   /// This run set a new personal best for its distance.
   final bool personalBest;
+
+  /// The boat was moving at the start: a DQ in a real race.
+  final bool falseStart;
+
+  /// Wind and water conditions for the set (see Conditions).
+  final Map<String, Object?>? conditions;
   final List<CheckpointResult> results;
   final List<GpsFix> fixes;
   final List<TrackSample> samples;
@@ -45,6 +51,8 @@ class RunRecord {
     this.setId,
     this.margin = Duration.zero,
     this.personalBest = false,
+    this.falseStart = false,
+    this.conditions,
   });
 
   int _ms(DateTime t) => t.difference(startTime).inMilliseconds;
@@ -55,6 +63,8 @@ class RunRecord {
     'simulated': simulated,
     'setId': setId,
     'personalBest': personalBest,
+    'falseStart': falseStart,
+    'conditions': conditions,
     'completed': completed,
     'plan': {
       'distanceM': plan.distanceM,

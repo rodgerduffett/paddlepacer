@@ -9,6 +9,7 @@ import '../race/personal_bests.dart';
 import '../race/run_history.dart';
 import '../settings/app_settings.dart';
 import 'send_profile_page.dart';
+import 'false_start_badge.dart';
 import 'share_preview_page.dart';
 import 'format.dart';
 
@@ -68,6 +69,42 @@ class _DayRunsPageState extends State<DayRunsPage> {
   List<_RunSet>? _sets;
   String? _currentSetId;
 
+  /// The day shown (local midnight); today by default.
+  DateTime _day = _today();
+  List<DateTime> _days = const [];
+
+  static DateTime _today() {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day);
+  }
+
+  bool get _isToday => _day == _today();
+
+  /// Nearest earlier / later day that has runs, if any.
+  DateTime? get _earlier {
+    for (final d in _days) {
+      if (d.isBefore(_day)) return d;
+    }
+    return null;
+  }
+
+  DateTime? get _later {
+    DateTime? found;
+    for (final d in _days) {
+      if (d.isAfter(_day)) found = d;
+    }
+    if (found == null && !_isToday) return _today();
+    return found;
+  }
+
+  Future<void> _go(DateTime day) async {
+    setState(() {
+      _day = day;
+      _sets = null;
+    });
+    await _load();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -76,7 +113,9 @@ class _DayRunsPageState extends State<DayRunsPage> {
   }
 
   Future<void> _load() async {
-    final runs = await widget.history.loadDay(DateTime.now());
+    final days = await widget.history.daysWithRuns();
+    final runs = await widget.history.loadDay(_day);
+    if (mounted) _days = days;
     final byKey = <String, _RunSet>{};
     for (final r in runs) {
       // Runs saved before sets existed are grouped by their settings.
@@ -105,7 +144,9 @@ class _DayRunsPageState extends State<DayRunsPage> {
     final sets = _sets;
     return Scaffold(
       appBar: AppBar(
-        title: Text("Today's ${widget.label.toLowerCase()}"),
+        title: Text(
+          _isToday ? "Today's ${widget.label.toLowerCase()}" : _dayTitle(_day),
+        ),
         actions: [
           if (sets != null && sets.isNotEmpty)
             IconButton(
@@ -122,10 +163,53 @@ class _DayRunsPageState extends State<DayRunsPage> {
             ),
         ],
       ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _earlier == null ? null : () => _go(_earlier!),
+                  icon: const Icon(Icons.chevron_left),
+                  label: Text(
+                    _earlier == null ? 'Earlier' : _dayTitle(_earlier!),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _later == null ? null : () => _go(_later!),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _later == null
+                              ? 'Later'
+                              : _later == _today()
+                              ? 'Today'
+                              : _dayTitle(_later!),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
       body: sets == null
           ? const Center(child: CircularProgressIndicator())
           : sets.isEmpty
-          ? const Center(child: Text('No runs yet today'))
+          ? Center(
+              child: Text(_isToday ? 'No runs yet today' : 'No runs that day'),
+            )
           : ListView(
               padding:
                   const EdgeInsets.all(12) +
@@ -204,6 +288,8 @@ class _SetCard extends StatelessWidget {
               '  ·  from ${_clock(f.startTime)}',
               style: theme.textTheme.bodySmall,
             ),
+            if (f.conditions != null)
+              Text(f.conditions!.describe(), style: theme.textTheme.bodySmall),
             Text(
               '${set.runs.length} run${set.runs.length == 1 ? '' : 's'}'
               '${best != null ? '  ·  best ${formatRaceTime(best.actual)} '
@@ -267,6 +353,16 @@ class _RunRow extends StatelessWidget {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                if (run.conditions?.effectFor(run.headingDeg) case final e?)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Text(e.label, style: theme.textTheme.bodySmall),
+                  ),
+                if (run.falseStart)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 6),
+                    child: FalseStartBadge(),
+                  ),
                 const Spacer(),
                 if (run.personalBest)
                   Padding(
@@ -301,6 +397,7 @@ class _RunRow extends StatelessWidget {
                   for (var i = 0; i < run.checkpointsM.length; i++)
                     _Dot(
                       result: i < run.results.length ? run.results[i] : null,
+                      falseStart: i == 0 && run.falseStart,
                     ),
                 ],
               ),
@@ -316,7 +413,10 @@ class _RunRow extends StatelessWidget {
 class _Dot extends StatelessWidget {
   final SavedCheckpoint? result;
 
-  const _Dot({this.result});
+  /// First dot of a false-start run: red.
+  final bool falseStart;
+
+  const _Dot({this.result, this.falseStart = false});
 
   @override
   Widget build(BuildContext context) {
@@ -329,6 +429,8 @@ class _Dot extends StatelessWidget {
         shape: BoxShape.circle,
         color: r == null
             ? null
+            : falseStart
+            ? FalseStartBadge.red
             : r.onPace
             ? Colors.green.shade600
             : Colors.amber.shade800,
@@ -406,3 +508,22 @@ void _openShare(BuildContext context, List<List<RunSummary>> sets) {
 
 String _clock(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _monthShort = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _dayTitle(DateTime d) =>
+    '${_weekdays[d.weekday - 1]} ${d.day} ${_monthShort[d.month - 1]}';

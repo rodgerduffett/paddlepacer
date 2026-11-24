@@ -7,8 +7,10 @@ import '../core/race_tracker.dart';
 import '../location/device_fix_source.dart';
 import '../location/fix_source.dart';
 import '../location/simulated_fix_source.dart';
+import '../core/conditions.dart';
 import '../race/personal_bests.dart';
 import '../race/race_session.dart';
+import 'false_start_badge.dart';
 import 'format.dart';
 
 /// What a run returns to the Ready screen.
@@ -22,10 +24,14 @@ class RunOutcome {
   /// completed run at a distance).
   final bool personalBest;
 
+  /// The boat was moving at the start: a DQ in a real race.
+  final bool falseStart;
+
   const RunOutcome(
     this.results, {
     required this.finished,
     this.personalBest = false,
+    this.falseStart = false,
   });
 }
 
@@ -62,6 +68,9 @@ class RacePage extends StatefulWidget {
   /// Current personal best at this distance, for the fanfare.
   final Duration? personalBestTime;
 
+  /// Wind and water conditions, saved with the run.
+  final Conditions? conditions;
+
   const RacePage({
     super.key,
     required this.plan,
@@ -74,6 +83,7 @@ class RacePage extends StatefulWidget {
     this.autoStarted = false,
     this.personalBests,
     this.personalBestTime,
+    this.conditions,
   });
 
   @override
@@ -145,6 +155,7 @@ class _RacePageState extends State<RacePage> {
         List.of(_session.results),
         finished: _session.phase == RacePhase.finished,
         personalBest: _newPersonalBest,
+        falseStart: _session.falseStart,
       ),
     );
   }
@@ -163,7 +174,11 @@ class _RacePageState extends State<RacePage> {
     // A finished real run is a personal best if it beats the stored one
     // (or is the first at this distance).
     var isPb = false;
-    if (pbs != null && !_simulated && finished && results.isNotEmpty) {
+    if (pbs != null &&
+        !_simulated &&
+        finished &&
+        !_session.falseStart &&
+        results.isNotEmpty) {
       try {
         isPb = await pbs.wouldBeBest(
           widget.plan.distanceM,
@@ -175,6 +190,7 @@ class _RacePageState extends State<RacePage> {
       simulated: _simulated,
       setId: widget.setId,
       personalBest: isPb,
+      conditions: widget.conditions?.toJson(),
     );
     if (record == null) return; // never got past the countdown
     try {
@@ -249,6 +265,7 @@ class _RacePageState extends State<RacePage> {
             '${s.phase == RacePhase.finished ? ' · finished' : ''}',
             style: theme.textTheme.headlineSmall,
           ),
+          if (s.falseStart) const FalseStartBadge(large: true),
         ],
       ),
       RacePhase.failed => Text(

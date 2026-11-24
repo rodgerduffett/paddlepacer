@@ -79,6 +79,11 @@ void main() {
   test('practice and unfinished runs are never PBs', () {
     expect(personalBestFromRunJson('r', run(500, 5, practice: true)), isNull);
     expect(personalBestFromRunJson('r', run(500, 5, completed: false)), isNull);
+    // A false start is a DQ: never a PB.
+    expect(
+      personalBestFromRunJson('r', run(500, 5)..['falseStart'] = true),
+      isNull,
+    );
   });
 
   test('builds PBs from existing runs, fastest per distance', () async {

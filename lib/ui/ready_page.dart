@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../core/conditions.dart';
 import '../core/profile.dart';
 import '../core/race_tracker.dart';
 import '../location/gps_monitor.dart';
 import '../race/personal_bests.dart';
 import '../race/run_history.dart';
 import 'day_runs_page.dart';
+import 'false_start_badge.dart';
 import 'format.dart';
 import 'gps_status_tile.dart';
 import 'profile_message.dart';
@@ -57,6 +59,9 @@ class ReadyPage extends StatefulWidget {
   /// a new PB becomes the target for the next rep.
   final bool chasePersonalBest;
 
+  /// Wind and water conditions for the set, saved with each run.
+  final Conditions conditions;
+
   const ReadyPage({
     super.key,
     required this.plan,
@@ -73,6 +78,7 @@ class ReadyPage extends StatefulWidget {
     this.postFinishRecording = const Duration(seconds: 10),
     this.personalBests,
     this.chasePersonalBest = false,
+    this.conditions = const Conditions(),
   });
 
   @override
@@ -82,6 +88,7 @@ class ReadyPage extends StatefulWidget {
 class _ReadyPageState extends State<ReadyPage> {
   List<CheckpointResult>? _last;
   bool _lastWasPb = false;
+  bool _lastFalseStart = false;
 
   /// The plan for the next run (changes when chasing a PB that improves).
   late RacePlan _plan = widget.plan;
@@ -227,6 +234,7 @@ class _ReadyPageState extends State<ReadyPage> {
           autoStarted: auto,
           personalBests: widget.personalBests,
           personalBestTime: _pb?.time,
+          conditions: widget.conditions,
         ),
       ),
     );
@@ -237,6 +245,7 @@ class _ReadyPageState extends State<ReadyPage> {
       if (results.isNotEmpty) {
         _last = results;
         _lastWasPb = outcome?.personalBest ?? false;
+        _lastFalseStart = outcome?.falseStart ?? false;
         _runsHere++;
       }
       if (!_isSet) return;
@@ -288,6 +297,12 @@ class _ReadyPageState extends State<ReadyPage> {
                     fontWeight: _setComplete ? FontWeight.w700 : null,
                   ),
                 ),
+              if (!widget.conditions.isEmpty)
+                Text(
+                  widget.conditions.describe(),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium,
+                ),
               ProfileMessage(profile: plan.profile),
               if (gps != null) GpsStatusTile(gps: gps, large: true),
               if (_last != null)
@@ -297,6 +312,7 @@ class _ReadyPageState extends State<ReadyPage> {
                   onTap: _openDay,
                   complete: _last!.length == widget.checkpoints.length,
                   personalBest: _lastWasPb,
+                  falseStart: _lastFalseStart,
                 ),
               const SizedBox(height: 12),
               Expanded(
@@ -455,6 +471,7 @@ class _LastRun extends StatelessWidget {
   final bool complete;
   final VoidCallback onTap;
   final bool personalBest;
+  final bool falseStart;
 
   const _LastRun({
     required this.results,
@@ -462,6 +479,7 @@ class _LastRun extends StatelessWidget {
     required this.complete,
     required this.onTap,
     this.personalBest = false,
+    this.falseStart = false,
   });
 
   @override
@@ -481,7 +499,9 @@ class _LastRun extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  if (personalBest)
+                  if (falseStart)
+                    const FalseStartBadge(large: true)
+                  else if (personalBest)
                     Row(
                       children: [
                         Icon(
@@ -521,13 +541,16 @@ class _LastRun extends StatelessWidget {
                 runSpacing: 6,
                 alignment: WrapAlignment.center,
                 children: [
-                  for (final r in results)
+                  for (var i = 0; i < results.length; i++)
                     Container(
                       width: 14,
                       height: 14,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: r.onPace
+                        // A false start makes the first dot red.
+                        color: i == 0 && falseStart
+                            ? FalseStartBadge.red
+                            : results[i].onPace
                             ? Colors.green.shade600
                             : Colors.amber.shade800,
                       ),

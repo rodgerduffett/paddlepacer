@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:path_provider/path_provider.dart';
 
+import '../core/conditions.dart';
 import '../core/geo.dart';
 
 /// One checkpoint result as read back from a saved run.
@@ -45,6 +46,12 @@ class RunSummary {
   /// This run set a new personal best.
   final bool personalBest;
 
+  /// The boat was moving at the start (a DQ in a real race).
+  final bool falseStart;
+
+  /// Wind and water conditions recorded with the run, if any.
+  final Conditions? conditions;
+
   /// Direction of travel (degrees clockwise from north), from the start
   /// point to the furthest point reached; null if unknown.
   final double? headingDeg;
@@ -64,6 +71,8 @@ class RunSummary {
     required this.headingDeg,
     this.margin = Duration.zero,
     this.personalBest = false,
+    this.falseStart = false,
+    this.conditions,
   });
 
   SavedCheckpoint? get finish =>
@@ -104,6 +113,8 @@ class RunSummary {
       headingDeg: _heading(j),
       margin: Duration(milliseconds: plan['marginMs'] as int? ?? 0),
       personalBest: j['personalBest'] as bool? ?? false,
+      falseStart: j['falseStart'] as bool? ?? false,
+      conditions: Conditions.fromJson(j['conditions']),
     );
   }
 
@@ -143,6 +154,30 @@ class RunHistory {
 
   RunHistory({Future<Directory> Function()? documents})
     : _docs = documents ?? getApplicationDocumentsDirectory;
+
+  /// Days (local midnight) that have at least one run, newest first.
+  /// Read from the file names, so it is quick even with many runs.
+  Future<List<DateTime>> daysWithRuns() async {
+    final dir = Directory('${(await _docs()).path}/runs');
+    if (!await dir.exists()) return [];
+    final days = <DateTime>{};
+    final stamp = RegExp(r'^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})');
+    await for (final e in dir.list()) {
+      final m = stamp.firstMatch(e.uri.pathSegments.last);
+      if (m == null) continue;
+      // File names hold the UTC start time; group by local day.
+      final t = DateTime.utc(
+        int.parse(m[1]!),
+        int.parse(m[2]!),
+        int.parse(m[3]!),
+        int.parse(m[4]!),
+        int.parse(m[5]!),
+        int.parse(m[6]!),
+      ).toLocal();
+      days.add(DateTime(t.year, t.month, t.day));
+    }
+    return days.toList()..sort((a, b) => b.compareTo(a));
+  }
 
   /// All runs started on [day] (local time), oldest first.
   Future<List<RunSummary>> loadDay(DateTime day) async {
@@ -191,10 +226,12 @@ class RunSets {
     Duration margin = Duration.zero,
     int reps = 1,
     Duration rest = Duration.zero,
+    Conditions conditions = const Conditions(),
   }) =>
       '${distanceM.round()}|${target.inMilliseconds}|$profileName|'
       '${intervalM.round()}|${simulated ? 'sim' : 'gps'}|'
-      '${margin.inMilliseconds}|$reps|${reps > 1 ? rest.inSeconds : 0}';
+      '${margin.inMilliseconds}|$reps|${reps > 1 ? rest.inSeconds : 0}|'
+      '${conditions.signature}';
 
   Future<File> _file() async =>
       File('${(await _docs()).path}/current_set.json');

@@ -4,7 +4,9 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacemaker/audio/race_sounds.dart';
 import 'package:pacemaker/core/clock.dart';
+import 'package:pacemaker/core/geo.dart';
 import 'package:pacemaker/core/profile.dart';
+import 'package:pacemaker/location/fix_source.dart';
 import 'package:pacemaker/location/simulated_fix_source.dart';
 import 'package:pacemaker/race/race_session.dart';
 
@@ -255,6 +257,61 @@ void main() {
     );
   }
 
+  test('moving at the beep: start point is where the boat was at the beep', () {
+    // A rolling start: 4 m/s north the whole time, fixes every second but
+    // offset by half a second from the beep.
+    late RaceSession session;
+    fakeAsync((fake) {
+      final clock = FakeClock(fake, origin);
+      final source = _SteadyBoat(clock, origin, mps: 4);
+      session = RaceSession(
+        plan: plan,
+        checkpoints: plan.checkpointsEvery(100),
+        source: source,
+        sounds: RecordingSounds(clock, origin),
+        clock: clock,
+        countdown: const Duration(milliseconds: 15500),
+      );
+      session.start();
+      fake.elapse(const Duration(minutes: 3));
+    });
+    // Rolling up to the line is a false start.
+    expect(session.falseStart, isTrue);
+    expect(session.toRecord(simulated: false)!.falseStart, isTrue);
+    final first = session.results.first;
+    expect(first.distanceM, 100);
+    expect(first.actual.inMilliseconds / 1000, closeTo(25, 0.1));
+    expect(
+      session.results.last.actual.inMilliseconds / 1000,
+      closeTo(125, 0.1),
+    );
+  });
+
+  test('sitting still at the beep: start point is averaged', () {
+    late RaceSession session;
+    fakeAsync((fake) {
+      final clock = FakeClock(fake, origin);
+      session = RaceSession(
+        plan: plan,
+        checkpoints: plan.checkpointsEvery(100),
+        source: SimulatedFixSource(
+          plan: plan,
+          clock: clock,
+          gpsNoiseM: 0,
+          speedNoiseMps: 0,
+          seed: 1,
+        ),
+        sounds: RecordingSounds(clock, origin),
+        clock: clock,
+      );
+      session.start();
+      fake.elapse(const Duration(seconds: 20));
+    });
+    expect(session.falseStart, isFalse);
+    final start = session.toRecord(simulated: true)!.startPoint!;
+    expect(haversineM(start, const LatLng(49.25, -123.10)), lessThan(0.01));
+  });
+
   test('cancel stops everything', () {
     fakeAsync((fake) {
       final clock = FakeClock(fake, origin);
@@ -275,4 +332,40 @@ void main() {
       expect(fake.periodicTimerCount, 0);
     });
   });
+}
+
+/// A boat moving north at a constant speed from before the countdown,
+/// reporting a fix every second starting half a second after [origin].
+class _SteadyBoat extends FixSource {
+  final FakeClock clock;
+  final DateTime origin;
+  final double mps;
+  StreamController<GpsFix>? _c;
+  Timer? _t;
+
+  _SteadyBoat(this.clock, this.origin, {required this.mps});
+
+  @override
+  Stream<GpsFix> start() {
+    _c = StreamController<GpsFix>();
+    final frame = LocalFrame(const LatLng(49.25, -123.10));
+    void emit() {
+      final now = clock.now();
+      final s = now.difference(origin).inMicroseconds / 1e6;
+      _c?.add(GpsFix(now, frame.toLatLng(LocalPoint(0, mps * s))));
+    }
+
+    Timer(const Duration(milliseconds: 500), () {
+      emit();
+      _t = Timer.periodic(const Duration(seconds: 1), (_) => emit());
+    });
+    return _c!.stream;
+  }
+
+  @override
+  Future<void> stop() async {
+    _t?.cancel();
+    await _c?.close();
+    _c = null;
+  }
 }

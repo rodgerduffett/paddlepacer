@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/profile.dart';
 import '../location/gps_monitor.dart';
 import '../profiles/profile_store.dart';
+import '../core/conditions.dart';
 import '../race/personal_bests.dart';
+import '../settings/app_settings.dart';
+import 'conditions_picker.dart';
 import '../sharing/incoming_files.dart';
 import '../race/run_history.dart';
 import 'day_runs_page.dart';
@@ -65,6 +68,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   final _history = RunHistory();
   final _sets = RunSets();
   final _pbs = PersonalBests();
+  final _settings = AppSettings();
+  Conditions _conditions = const Conditions();
   PersonalBest? _pb;
   bool _chasePb = false;
 
@@ -88,6 +93,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     if (!_simulate) _gps.start();
     _loadProfiles();
     _loadPb();
+    _settings.conditions().then((c) {
+      if (mounted) setState(() => _conditions = c);
+    });
     profileToUse.addListener(_useImported);
   }
 
@@ -202,6 +210,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     margin: _margin,
     reps: _reps,
     rest: _rest,
+    conditions: _conditions,
   );
 
   void _openDay() {
@@ -244,6 +253,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           reps: _reps,
           rest: _rest,
           margin: _margin,
+          conditions: _conditions,
           personalBests: _pbs,
           chasePersonalBest: _chasing,
         ),
@@ -462,6 +472,21 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               style: theme.textTheme.bodySmall,
             ),
           ],
+          const SizedBox(height: 16),
+          Text('Conditions', style: theme.textTheme.titleMedium),
+          Text(
+            'Rough is fine. Saved with each run, so headwind and tailwind '
+            'legs can be compared afterwards.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          ConditionsPicker(
+            value: _conditions,
+            onChanged: (c) {
+              setState(() => _conditions = c);
+              _settings.setConditions(c);
+            },
+          ),
           const Divider(height: 32),
           if (!_simulate) GpsStatusTile(gps: _gps),
           const SizedBox(height: 8),

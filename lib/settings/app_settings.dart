@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import '../core/conditions.dart';
+
 /// Small app-wide settings kept in settings.json.
 class AppSettings {
   final Future<Directory> Function() _docs;
@@ -37,4 +39,10 @@ class AppSettings {
   }
 
   Future<void> setYourName(String name) => _set('name', name.trim());
+
+  /// Last wind/water conditions entered, to start from next time.
+  Future<Conditions> conditions() async =>
+      Conditions.fromJson((await _read())['conditions']) ?? const Conditions();
+
+  Future<void> setConditions(Conditions c) => _set('conditions', c.toJson());
 }

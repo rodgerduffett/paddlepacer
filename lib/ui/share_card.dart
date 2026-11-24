@@ -101,6 +101,8 @@ class _SetSection extends StatelessWidget {
             '${f.margin > Duration.zero ? '  ·  margin ${(f.margin.inMilliseconds / 1000).toStringAsFixed(1)} s' : ''}',
             style: theme.textTheme.bodySmall,
           ),
+          if (f.conditions != null)
+            Text(f.conditions!.describe(), style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
           SizedBox(
             height: 150,
@@ -158,17 +160,39 @@ class _RunLine extends StatelessWidget {
           const SizedBox(width: 8),
           SizedBox(
             width: 128,
-            child: Text(
-              fin != null
-                  ? '${formatRaceTime(fin.actual)}  ${formatDelta(fin.delta)}'
-                  : last != null
-                  ? 'stopped ${last.distanceM.round()} m'
-                  : '—',
-              style: TextStyle(
-                color: colour,
-                fontWeight: FontWeight.w700,
-                fontFeatures: tabular,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  fin != null
+                      ? '${formatRaceTime(fin.actual)}  ${formatDelta(fin.delta)}'
+                      : last != null
+                      ? 'stopped ${last.distanceM.round()} m'
+                      : '—',
+                  style: TextStyle(
+                    color: colour,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: tabular,
+                  ),
+                ),
+                if (run.falseStart ||
+                    run.conditions?.effectFor(run.headingDeg) != null)
+                  Text(
+                    [
+                      if (run.falseStart) 'FALSE START',
+                      if (run.conditions?.effectFor(run.headingDeg)
+                          case final e?)
+                        e.label,
+                    ].join(' · '),
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: run.falseStart ? FontWeight.w800 : null,
+                      color: run.falseStart
+                          ? const Color(0xFFD50000)
+                          : Colors.black54,
+                    ),
+                  ),
+              ],
             ),
           ),
           Expanded(
@@ -177,7 +201,10 @@ class _RunLine extends StatelessWidget {
               runSpacing: 3,
               children: [
                 for (var k = 0; k < run.checkpointsM.length; k++)
-                  _dot(k < run.results.length ? run.results[k] : null),
+                  _dot(
+                    k < run.results.length ? run.results[k] : null,
+                    falseStart: k == 0 && run.falseStart,
+                  ),
               ],
             ),
           ),
@@ -190,13 +217,15 @@ class _RunLine extends StatelessWidget {
     );
   }
 
-  Widget _dot(SavedCheckpoint? r) => Container(
+  Widget _dot(SavedCheckpoint? r, {bool falseStart = false}) => Container(
     width: 9,
     height: 9,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: r == null
           ? null
+          : falseStart
+          ? const Color(0xFFD50000)
           : r.onPace
           ? Colors.green.shade600
           : Colors.amber.shade800,

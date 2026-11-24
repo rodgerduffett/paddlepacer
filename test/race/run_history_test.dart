@@ -86,6 +86,26 @@ void main() {
     expect(runs.first.headingDeg, closeTo(180, 1)); // south
   });
 
+  test('lists the days that have runs, newest first', () async {
+    await writeRun(DateTime(2026, 11, 22, 14), setId: 'a');
+    await writeRun(DateTime(2026, 11, 22, 15), setId: 'a');
+    await writeRun(DateTime(2026, 11, 23, 7), setId: 'b');
+    // The record names files by UTC start; use the app's own naming.
+    final runs = Directory('${dir.path}/runs');
+    for (final f in runs.listSync().whereType<File>()) {
+      final j = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+      final t = DateTime.parse(j['startTime'] as String).toUtc();
+      final stamp = t
+          .toIso8601String()
+          .replaceAll(RegExp(r'[-:]'), '')
+          .split('.')
+          .first;
+      f.renameSync('${runs.path}/${stamp}_100m.json');
+    }
+    final days = await RunHistory(documents: () async => dir).daysWithRuns();
+    expect(days, [DateTime(2026, 11, 23), DateTime(2026, 11, 22)]);
+  });
+
   test('abandoned run has no finish', () async {
     final day = DateTime(2026, 11, 22, 14);
     await writeRun(day, completed: false);
