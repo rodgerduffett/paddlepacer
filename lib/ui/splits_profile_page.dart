@@ -92,6 +92,7 @@ class _SplitsProfilePageState extends State<SplitsProfilePage> {
     final saved = p.copyWith(
       name: name,
       note: _source.text.trim().isEmpty ? null : _source.text.trim(),
+      category: PaceProfile.categoryRaceTarget,
     );
     await widget.store.save(saved);
     nav.pop(saved);

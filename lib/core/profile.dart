@@ -44,6 +44,13 @@ class PaceProfile {
   static const kindPlan = 'plan';
   static const kindChallenge = 'challenge';
 
+  /// Stored group for the picker when it can't be worked out otherwise
+  /// (e.g. [categoryRaceTarget] for a profile made from race splits), or
+  /// null.
+  final String? category;
+
+  static const categoryRaceTarget = 'race';
+
   /// Interior key points, strictly increasing in both distance and time,
   /// with every coordinate strictly between 0 and 1.
   final List<ProfilePoint> keyPoints;
@@ -59,6 +66,7 @@ class PaceProfile {
     this.author,
     this.note,
     this.kind,
+    this.category,
   }) : keyPoints = List.unmodifiable(keyPoints) {
     _nodes = [const ProfilePoint(0, 0), ...keyPoints, const ProfilePoint(1, 1)];
     for (var i = 1; i < _nodes.length; i++) {
@@ -135,6 +143,7 @@ class PaceProfile {
     String? author,
     String? note,
     String? kind,
+    String? category,
   }) {
     return PaceProfile(
       name ?? this.name,
@@ -144,6 +153,7 @@ class PaceProfile {
       author: author ?? this.author,
       note: note ?? this.note,
       kind: kind ?? this.kind,
+      category: category ?? this.category,
     );
   }
 }

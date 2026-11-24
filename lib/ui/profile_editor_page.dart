@@ -91,6 +91,7 @@ class _ProfileEditorPageState extends State<ProfileEditorPage> {
           author: widget.initial.author,
           note: widget.initial.note,
           kind: widget.initial.kind,
+          category: widget.initial.category,
         );
     final nav = Navigator.of(context);
     final oldName = widget.initial.name;

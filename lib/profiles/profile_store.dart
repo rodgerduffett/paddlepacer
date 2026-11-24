@@ -120,6 +120,7 @@ class ProfileStore {
     'author': p.author,
     'note': p.note,
     'kind': p.kind,
+    if (p.category != null) 'category': p.category,
     'keyPoints': [
       for (final k in p.keyPoints) [k.distance, k.time],
     ],
@@ -141,5 +142,6 @@ class ProfileStore {
     author: j['author'] as String?,
     note: j['note'] as String?,
     kind: j['kind'] as String?,
+    category: j['category'] as String?,
   );
 }

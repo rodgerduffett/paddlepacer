@@ -11,6 +11,7 @@ import '../sharing/incoming_files.dart';
 import '../race/run_history.dart';
 import 'day_runs_page.dart';
 import 'profile_editor_page.dart';
+import 'profile_picker.dart';
 import 'format.dart';
 import 'gps_status_tile.dart';
 import 'help_page.dart';
@@ -343,25 +344,11 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               child: Row(
                 children: [
                   Expanded(
-                    child: DropdownButton<String>(
-                      isExpanded: true,
-                      value: _profile.name,
-                      items: [
-                        for (final p in _profiles)
-                          DropdownMenuItem(
-                            value: p.name,
-                            child: Text(
-                              '${switch (p.kind) {
-                                PaceProfile.kindPlan => '📋 ',
-                                PaceProfile.kindChallenge => '🎯 ',
-                                _ => '',
-                              }}${p.name}',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      onChanged: (name) => setState(() {
-                        _profile = _profiles.firstWhere((p) => p.name == name);
+                    child: ProfilePickerField(
+                      profiles: _profiles,
+                      selected: _profile,
+                      onChanged: (p) => setState(() {
+                        _profile = p;
                         _applyProfileTarget();
                       }),
                     ),
