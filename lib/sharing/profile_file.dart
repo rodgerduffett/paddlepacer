@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/profile.dart';
+import '../profiles/profile_groups.dart';
 import '../ui/format.dart';
 
 /// The file format for profiles passed between athletes and coaches: a
@@ -23,6 +24,7 @@ class ProfileFile {
     'kind': p.kind,
     'from': p.author,
     'note': p.note,
+    'category': ?ProfileGroup.categoryToShare(p),
     'created': DateTime.now().toUtc().toIso8601String(),
     'keyPoints': [
       for (final k in p.keyPoints) [k.distance, k.time],
@@ -57,6 +59,10 @@ class ProfileFile {
         note: _clean(j['note']),
         kind: kind == PaceProfile.kindPlan || kind == PaceProfile.kindChallenge
             ? kind
+            : null,
+        // Only categories this version knows; anything else is ignored.
+        category: j['category'] == PaceProfile.categoryRaceTarget
+            ? PaceProfile.categoryRaceTarget
             : null,
       );
     } catch (_) {

@@ -31,6 +31,15 @@ enum ProfileGroup {
     return mine;
   }
 
+  /// The category to write when [p] leaves this phone in a shared file,
+  /// where a built-in's derived group would otherwise be lost (the copy is
+  /// renamed). Null if there's nothing to say.
+  static String? categoryToShare(PaceProfile p) =>
+      p.category ??
+      (ChampionshipProfiles.names.contains(p.name)
+          ? PaceProfile.categoryRaceTarget
+          : null);
+
   /// [profiles] grouped, in group order, keeping their order within each
   /// group. Empty groups are left out.
   static List<(ProfileGroup, List<PaceProfile>)> group(

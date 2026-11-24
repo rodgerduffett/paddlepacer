@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacemaker/core/profile.dart';
+import 'package:pacemaker/profiles/profile_store.dart';
 import 'package:pacemaker/sharing/profile_file.dart';
 
 void main() {
@@ -46,6 +47,27 @@ void main() {
     final back = ProfileFile.decode(jsonEncode(j))!;
     expect(back.kind, isNull);
     expect(back.note!.length, 500);
+  });
+
+  test('carries the category, including a built-in race target', () {
+    expect(ProfileFile.encode(plan).containsKey('category'), isFalse);
+    final fromSplits = plan.copyWith(category: PaceProfile.categoryRaceTarget);
+    expect(
+      ProfileFile.decode(jsonEncode(ProfileFile.encode(fromSplits)))!.category,
+      PaceProfile.categoryRaceTarget,
+    );
+    // A championship profile's group is worked out from its name, which the
+    // receiver changes, so the file says it outright.
+    final champs = ProfileStore.builtInsFor(
+      500,
+    ).firstWhere((p) => p.name.startsWith('SA Champs'));
+    expect(
+      ProfileFile.encode(champs)['category'],
+      PaceProfile.categoryRaceTarget,
+    );
+    // Unknown categories from a newer app are ignored.
+    final j = ProfileFile.encode(plan)..['category'] = 'something-new';
+    expect(ProfileFile.decode(jsonEncode(j))!.category, isNull);
   });
 
   test('captions', () {
