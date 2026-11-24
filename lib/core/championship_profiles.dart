@@ -6,32 +6,14 @@ import 'section_profile.dart';
 /// They are all 500m, so the distance is left out of the name.
 class ChampionshipProfiles {
   static const _k500 = [
-    ('SA Sprint Champs Men U23 - VLC 2023', Duration(minutes: 1, seconds: 40)),
-    ('SA Sprint Champs Boys U16 - VLC 2023', Duration(minutes: 1, seconds: 51)),
-    (
-      'SA Sprint Champs Ladies U23 - VLC 2023',
-      Duration(minutes: 2, seconds: 9),
-    ),
-    (
-      'SA Sprint Champs Girls U16 - VLC 2023',
-      Duration(minutes: 2, seconds: 14),
-    ),
-    (
-      'SA Sprint Champs Men U23 - Roodeplaat 2026',
-      Duration(minutes: 1, seconds: 48),
-    ),
-    (
-      'SA Sprint Champs Boys U16 - Roodeplaat 2026',
-      Duration(minutes: 1, seconds: 48),
-    ),
-    (
-      'SA Sprint Champs Girls U16 - Roodeplaat 2026',
-      Duration(minutes: 2, seconds: 6),
-    ),
-    (
-      'SA Sprint Champs Ladies U23 - Roodeplaat 2026',
-      Duration(minutes: 2, seconds: 1),
-    ),
+    ('SA Champs U23 Men · VLC 23', Duration(minutes: 1, seconds: 40)),
+    ('SA Champs U16 Boys · VLC 23', Duration(minutes: 1, seconds: 51)),
+    ('SA Champs U23 Ladies · VLC 23', Duration(minutes: 2, seconds: 9)),
+    ('SA Champs U16 Girls · VLC 23', Duration(minutes: 2, seconds: 14)),
+    ('SA Champs U23 Men · Roodeplaat 26', Duration(minutes: 1, seconds: 48)),
+    ('SA Champs U16 Boys · Roodeplaat 26', Duration(minutes: 1, seconds: 48)),
+    ('SA Champs U16 Girls · Roodeplaat 26', Duration(minutes: 2, seconds: 6)),
+    ('SA Champs U23 Ladies · Roodeplaat 26', Duration(minutes: 2, seconds: 1)),
   ];
 
   static final names = {for (final (n, _) in _k500) n};

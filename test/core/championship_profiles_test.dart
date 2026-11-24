@@ -12,9 +12,7 @@ void main() {
       expect(p.name, isNot(contains('500')));
       expect(ProfileStore.isBuiltIn(p.name), isTrue);
     }
-    final men = ps.firstWhere(
-      (p) => p.name == 'SA Sprint Champs Men U23 - VLC 2023',
-    );
+    final men = ps.firstWhere((p) => p.name == 'SA Champs U23 Men · VLC 23');
     expect(men.targetTime, const Duration(minutes: 1, seconds: 40));
   });
 
