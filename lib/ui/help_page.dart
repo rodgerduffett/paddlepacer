@@ -35,10 +35,11 @@ const _cards = [
     'Try Practice mode (bottom of the setup screen) to hear them all on land.',
   ]),
   _HelpCard(Icons.tune, 'Setting up', [
-    'Event and target time, or switch on "Chase my personal best" to race '
-        'your own best run.',
-    'Pace profile: how your speed should change through the race. Edit it, '
-        'or use a study profile, race splits or one a coach sent you.',
+    'Event, then pace profile: how your speed should change through the '
+        'race. Edit it, or use a study or championship profile, race splits '
+        'or one a coach sent you.',
+    'Target time, or switch on "Chase my personal best" to race your own '
+        'best run.',
     'Feedback every: how often you hear a tone.',
     'On-pace margin: a little leeway so GPS wobble doesn\'t flip the tone.',
     'Set: reps and rest for a hands-free session. Add wind and water '

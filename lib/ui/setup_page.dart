@@ -332,6 +332,60 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               _loadPb();
             }),
           ),
+          const SizedBox(height: 24),
+          Text('Pace profile', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          // Chasing the PB: target and profile come from it.
+          IgnorePointer(
+            ignoring: _chasing,
+            child: Opacity(
+              opacity: _chasing ? 0.4 : 1,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: _profile.name,
+                      items: [
+                        for (final p in _profiles)
+                          DropdownMenuItem(
+                            value: p.name,
+                            child: Text(
+                              '${switch (p.kind) {
+                                PaceProfile.kindPlan => '📋 ',
+                                PaceProfile.kindChallenge => '🎯 ',
+                                _ => '',
+                              }}${p.name}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (name) => setState(() {
+                        _profile = _profiles.firstWhere((p) => p.name == name);
+                        _applyProfileTarget();
+                      }),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.tonalIcon(
+                    onPressed: _editProfile,
+                    icon: const Icon(Icons.tune),
+                    label: const Text('Edit'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (!_chasing) ProfileMessage(profile: _profile),
+          if (!_chasing)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _fromSplits,
+                icon: const Icon(Icons.format_list_numbered),
+                label: const Text('Make a profile from race splits'),
+              ),
+            ),
           const SizedBox(height: 12),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -359,74 +413,20 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               ),
             ),
           const SizedBox(height: 12),
-          // Chasing the PB: target and profile come from it.
+          // Chasing the PB: the target comes from it too.
           IgnorePointer(
             ignoring: _chasing,
             child: Opacity(
               opacity: _chasing ? 0.4 : 1,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TargetTimeField(
-                    value: _targetValue,
-                    onChanged: (d) => setState(() {
-                      _targetTime = d;
-                      if (d != null) _targetValue = d;
-                    }),
-                  ),
-                  const SizedBox(height: 24),
-                  Text('Pace profile', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButton<String>(
-                          isExpanded: true,
-                          value: _profile.name,
-                          items: [
-                            for (final p in _profiles)
-                              DropdownMenuItem(
-                                value: p.name,
-                                child: Text(
-                                  '${switch (p.kind) {
-                                    PaceProfile.kindPlan => '📋 ',
-                                    PaceProfile.kindChallenge => '🎯 ',
-                                    _ => '',
-                                  }}${p.name}',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (name) => setState(() {
-                            _profile = _profiles.firstWhere(
-                              (p) => p.name == name,
-                            );
-                            _applyProfileTarget();
-                          }),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton.tonalIcon(
-                        onPressed: _editProfile,
-                        icon: const Icon(Icons.tune),
-                        label: const Text('Edit'),
-                      ),
-                    ],
-                  ),
-                ],
+              child: TargetTimeField(
+                value: _targetValue,
+                onChanged: (d) => setState(() {
+                  _targetTime = d;
+                  if (d != null) _targetValue = d;
+                }),
               ),
             ),
           ),
-          if (!_chasing) ProfileMessage(profile: _profile),
-          if (!_chasing)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _fromSplits,
-                icon: const Icon(Icons.format_list_numbered),
-                label: const Text('Make a profile from race splits'),
-              ),
-            ),
           const SizedBox(height: 24),
           Text('Feedback every', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
