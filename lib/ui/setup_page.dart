@@ -475,8 +475,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           const SizedBox(height: 16),
           Text('Conditions', style: theme.textTheme.titleMedium),
           Text(
-            'Rough is fine. Saved with each run, so headwind and tailwind '
-            'legs can be compared afterwards.',
+            'Saved with each run, so headwind and tailwind legs can be '
+            'compared afterwards.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
