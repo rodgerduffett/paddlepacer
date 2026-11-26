@@ -93,6 +93,104 @@ class ToneSynth {
     });
   }
 
+  // --- Bells ---------------------------------------------------------
+
+  /// One struck bell: partials in church-bell ratios (hum, prime, tierce,
+  /// quint, nominal) around a nominal of [nominal] Hz, ringing out at
+  /// [decay] per second.
+  static double _bell(double t, double nominal, double decay) {
+    if (t < 0) return 0;
+    final env = _attack(t, 0.002);
+    const parts = [
+      (0.25, 0.10, 0.6), // hum (ratio to nominal, level, decay factor)
+      (0.5, 0.20, 0.8), // prime
+      (0.6, 0.25, 1.0), // tierce: the bell's minor-third colour
+      (0.75, 0.15, 1.2), // quint
+      (1.0, 0.45, 1.0), // nominal: the strike note
+      (1.5, 0.12, 2.0), // upper partial: the "clang" of the strike
+    ];
+    var v = 0.0;
+    for (final (ratio, level, k) in parts) {
+      v += level * math.exp(-t * decay * k) * _sin(nominal * ratio, t);
+    }
+    return env * v;
+  }
+
+  /// Bells, on pace: a single clear ding that rings on.
+  Float64List bellDing() => _render(1.0, (t) => _bell(t, 2637, 3.5));
+
+  /// Bells, behind: three rapid, damped dings.
+  Float64List bellTriple() {
+    const step = 0.14;
+    return _render(step * 2 + 0.35, (t) {
+      var v = 0.0;
+      for (var i = 0; i < 3; i++) {
+        v += _bell(t - i * step, 2794, 11);
+      }
+      return v;
+    });
+  }
+
+  /// Bells, finish: ding-dong-DING, the last one ringing out.
+  Float64List bellFinish() {
+    const step = 0.22;
+    const notes = [2637.0, 2093.0, 3136.0];
+    return _render(step * 2 + 1.2, (t) {
+      var v = 0.0;
+      for (var i = 0; i < 3; i++) {
+        v += _bell(t - i * step, notes[i], i == 2 ? 2.5 : 6);
+      }
+      return v;
+    });
+  }
+
+  // --- Arcade --------------------------------------------------------
+
+  /// Arcade, on pace: a quick rising two-note blip.
+  Float64List arcadeBlip() {
+    const a = 0.07, b = 0.22;
+    return _render(a + b, (t) {
+      final second = t >= a;
+      final local = second ? t - a : t;
+      final dur = second ? b : a;
+      final env = _attack(local, 0.003) * _release(local, dur, 0.03);
+      return env * _squareish(second ? 2093 : 1568, t);
+    });
+  }
+
+  /// Arcade, behind: two falling "wah" sweeps, buzzy so they carry.
+  Float64List arcadeWah() {
+    const sweep = 0.26, gap = 0.06;
+    return _render(sweep * 2 + gap, (t) {
+      final second = t >= sweep + gap;
+      if (!second && t >= sweep) return 0;
+      final local = second ? t - sweep - gap : t;
+      // Exponential glide down from 1400 to 700 Hz; phase is the integral.
+      const f0 = 1400.0, f1 = 700.0;
+      final k = math.log(f1 / f0) / sweep;
+      final phase = f0 * (math.exp(k * local) - 1) / k;
+      final env = _attack(local, 0.005) * _release(local, sweep, 0.04);
+      var v = 0.0;
+      for (var h = 1; h <= 5; h++) {
+        v += math.sin(2 * math.pi * h * phase) / h; // sawtooth-ish
+      }
+      return env * v;
+    });
+  }
+
+  /// Arcade, finish: a fast rising four-note run with the top note held.
+  Float64List arcadeFinish() {
+    const note = 0.08, last = 0.45;
+    const freqs = [1568.0, 2093.0, 2637.0, 3136.0];
+    return _render(note * 3 + last, (t) {
+      final i = math.min(3, (t / note).floor());
+      final local = t - i * note;
+      final dur = i == 3 ? last : note;
+      final env = _attack(local, 0.003) * _release(local, dur, 0.03);
+      return env * _squareish(freqs[i], t);
+    });
+  }
+
   Float64List _render(double seconds, double Function(double t) fn) {
     final n = (seconds * sampleRate).round();
     final out = Float64List(n);

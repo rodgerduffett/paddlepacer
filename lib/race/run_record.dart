@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import '../core/course.dart';
 import '../core/geo.dart';
 import '../core/profile.dart';
 import '../core/race_tracker.dart';
@@ -34,6 +35,9 @@ class RunRecord {
 
   /// Wind and water conditions for the set (see Conditions).
   final Map<String, Object?>? conditions;
+
+  /// Checkpoint tones were switched off for this run.
+  final bool muted;
   final List<CheckpointResult> results;
   final List<GpsFix> fixes;
   final List<TrackSample> samples;
@@ -53,6 +57,7 @@ class RunRecord {
     this.personalBest = false,
     this.falseStart = false,
     this.conditions,
+    this.muted = false,
   });
 
   int _ms(DateTime t) => t.difference(startTime).inMilliseconds;
@@ -65,6 +70,10 @@ class RunRecord {
     'personalBest': personalBest,
     'falseStart': falseStart,
     'conditions': conditions,
+    'muted': muted,
+    // How distance was measured: straight from the start, or along the
+    // path paddled (long events).
+    'course': isPathCourse(plan.distanceM) ? 'path' : 'straight',
     'completed': completed,
     'plan': {
       'distanceM': plan.distanceM,

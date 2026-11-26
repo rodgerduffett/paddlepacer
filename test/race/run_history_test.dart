@@ -22,10 +22,12 @@ void main() {
     double east = 0,
     double north = 100,
     bool completed = true,
+    bool muted = false,
+    double distanceM = 100,
   }) async {
     final plan = RacePlan(
       profile: PaceProfile.even(),
-      distanceM: 100,
+      distanceM: distanceM,
       targetTime: const Duration(seconds: 50),
     );
     final record = RunRecord(
@@ -36,6 +38,7 @@ void main() {
       simulated: false,
       completed: completed,
       setId: setId,
+      muted: muted,
       results: [
         const CheckpointResult(
           distanceM: 50,
@@ -105,6 +108,28 @@ void main() {
     final days = await RunHistory(documents: () async => dir).daysWithRuns();
     expect(days, [DateTime(2026, 11, 23), DateTime(2026, 11, 22)]);
   });
+
+  test(
+    'muted flag and course type are saved; long runs have no heading',
+    () async {
+      final day = DateTime(2026, 11, 22, 15);
+      await writeRun(day, muted: true);
+      await writeRun(day.add(const Duration(hours: 1)), distanceM: 5000);
+      final runs = await RunHistory(documents: () async => dir).loadDay(day);
+      final sprint = runs.firstWhere((r) => r.distanceM == 100);
+      final long = runs.firstWhere((r) => r.distanceM == 5000);
+      expect(sprint.muted, isTrue);
+      expect(sprint.headingDeg, isNotNull);
+      expect(long.muted, isFalse);
+      expect(long.headingDeg, isNull); // no one direction along a path
+      final json = jsonDecode(
+        File(
+          '${dir.path}/runs/${day.millisecondsSinceEpoch}.json',
+        ).readAsStringSync(),
+      );
+      expect(json['course'], 'straight');
+    },
+  );
 
   test('abandoned run has no finish', () async {
     final day = DateTime(2026, 11, 22, 14);

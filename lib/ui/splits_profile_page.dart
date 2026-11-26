@@ -24,6 +24,7 @@ class SplitsProfilePage extends StatefulWidget {
     100 => [50, 100],
     200 => [50, 100, 150, 200],
     500 => [250, 500],
+    >= 5000 => [for (var d = 1000.0; d < distanceM; d += 1000) d, distanceM],
     _ => [for (var d = 250.0; d < distanceM; d += 250) d, distanceM],
   };
 

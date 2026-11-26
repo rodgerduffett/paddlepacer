@@ -5,6 +5,9 @@ import '../location/gps_monitor.dart';
 import '../profiles/profile_store.dart';
 import '../core/conditions.dart';
 import '../race/personal_bests.dart';
+import '../audio/race_sounds.dart';
+import '../audio/sound_set.dart';
+import '../core/course.dart';
 import '../settings/app_settings.dart';
 import 'conditions_picker.dart';
 import '../sharing/incoming_files.dart';
@@ -31,24 +34,34 @@ class SetupPage extends StatefulWidget {
 }
 
 class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
-  static const _events = [100.0, 200.0, 500.0, 1000.0];
+  static const _sprintEvents = [100.0, 200.0, 500.0, 1000.0];
+
+  /// Measured along the path paddled (see isPathCourse).
+  static const _longEvents = [5000.0, 10000.0];
+  static const _events = [..._sprintEvents, ..._longEvents];
   static final _defaultTargets = <double, Duration>{
     100.0: const Duration(seconds: 22),
     200.0: const Duration(seconds: 45),
     500.0: const Duration(minutes: 1, seconds: 50),
     1000.0: const Duration(minutes: 4),
+    5000.0: const Duration(minutes: 24),
+    10000.0: const Duration(minutes: 50),
   };
   static final _intervalOptions = <double, List<double>>{
     100.0: [10, 20, 25, 50],
     200.0: [10, 20, 25, 50, 100],
     500.0: [10, 20, 50, 100, 250],
     1000.0: [20, 50, 100, 250, 500],
+    5000.0: [100, 250, 500, 1000],
+    10000.0: [100, 250, 500, 1000],
   };
   static final _defaultIntervals = <double, double>{
     100.0: 20,
     200.0: 20,
     500.0: 20,
     1000.0: 20,
+    5000.0: 500,
+    10000.0: 500,
   };
 
   double _distance = 500;
@@ -72,6 +85,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   final _pbs = PersonalBests();
   final _settings = AppSettings();
   Conditions _conditions = const Conditions();
+  SoundSet _soundSet = SoundSet.classic;
+  final _preview = SoundPreview();
   PersonalBest? _pb;
   bool _chasePb = false;
 
@@ -97,6 +112,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     _loadPb();
     _settings.conditions().then((c) {
       if (mounted) setState(() => _conditions = c);
+    });
+    _settings.soundSet().then((s) {
+      if (mounted) setState(() => _soundSet = s);
     });
     profileToUse.addListener(_useImported);
   }
@@ -212,6 +230,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     profileToUse.removeListener(_useImported);
     _gps.dispose();
+    _preview.dispose();
     super.dispose();
   }
 
@@ -276,11 +295,41 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           conditions: _conditions,
           personalBests: _pbs,
           chasePersonalBest: _chasing,
+          soundSet: _soundSet,
         ),
       ),
     );
     await _loadPb(); // the session may have set a new one
   }
+
+  void _selectEvent(double d) => setState(() {
+    _distance = d;
+    _targetValue = _defaultTargets[_distance]!;
+    _targetTime = _targetValue;
+    if (!_intervals.contains(_interval)) {
+      _interval = _defaultIntervals[_distance]!;
+    }
+    // Profiles are per event; keep the same name if there is one.
+    _loadProfiles(select: _profile.name);
+    _loadPb();
+  });
+
+  Widget _eventButtons(List<double> events, {String Function(double)? label}) =>
+      SegmentedButton<double>(
+        showSelectedIcon: false,
+        emptySelectionAllowed: true,
+        segments: [
+          for (final d in events)
+            ButtonSegment(
+              value: d,
+              label: Text(label?.call(d) ?? '${d.round()}m'),
+            ),
+        ],
+        selected: {if (events.contains(_distance)) _distance},
+        onSelectionChanged: (s) {
+          if (s.isNotEmpty) _selectEvent(s.single);
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -314,25 +363,18 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
         children: [
           Text('Event', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
-          SegmentedButton<double>(
-            showSelectedIcon: false,
-            segments: [
-              for (final d in _events)
-                ButtonSegment(value: d, label: Text('${d.round()}m')),
-            ],
-            selected: {_distance},
-            onSelectionChanged: (s) => setState(() {
-              _distance = s.single;
-              _targetValue = _defaultTargets[_distance]!;
-              _targetTime = _targetValue;
-              if (!_intervals.contains(_interval)) {
-                _interval = _defaultIntervals[_distance]!;
-              }
-              // Profiles are per event; keep the same name if there is one.
-              _loadProfiles(select: _profile.name);
-              _loadPb();
-            }),
-          ),
+          _eventButtons(_sprintEvents),
+          const SizedBox(height: 8),
+          _eventButtons(_longEvents, label: (d) => '${(d / 1000).round()} km'),
+          if (isPathCourse(_distance))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Distance follows the path you paddle: river bends, '
+                'round a lake or up and back.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
           const SizedBox(height: 24),
           Text('Pace profile', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
@@ -428,6 +470,30 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                   onSelected: (_) => setState(() => _interval = i),
                 ),
             ],
+          ),
+          const SizedBox(height: 24),
+          Text('Sounds', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final set in SoundSet.values)
+                ChoiceChip(
+                  label: Text(set.label),
+                  selected: _soundSet == set,
+                  onSelected: (_) {
+                    setState(() => _soundSet = set);
+                    _settings.setSoundSet(set);
+                    _preview.play(set);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${_soundSet.description}. Tap to hear it.',
+            style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 24),
           Text('Countdown: $_countdownS s', style: theme.textTheme.titleMedium),

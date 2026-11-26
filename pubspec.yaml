@@ -67,6 +67,8 @@ flutter:
 
   assets:
     - assets/sounds/
+    - assets/sounds/bells/
+    - assets/sounds/arcade/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

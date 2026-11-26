@@ -20,6 +20,13 @@ class SimulatedFixSource extends FixSource {
   /// Standard deviation of GPS error per axis, in metres.
   final double gpsNoiseM;
 
+  /// How much of each second's GPS error carries into the next (see
+  /// [_emit]): near 1, the error wanders slowly like a real phone's.
+  /// 0.97 matches the 2026-11-23 water runs, where the summed path was
+  /// 0.6-1% longer than straight-line over 500 m; rougher noise (0.8 gave
+  /// +4%) makes a long event's path distance read far too long.
+  final double noiseKeep;
+
   /// Standard deviation of GPS Doppler speed error, in m/s. Null to report
   /// no speed at all (like a GPS that does not provide it).
   final double? speedNoiseMps;
@@ -41,6 +48,7 @@ class SimulatedFixSource extends FixSource {
     required this.clock,
     this.paceFactor = 1.0,
     this.gpsNoiseM = 2.5,
+    this.noiseKeep = 0.97,
     this.speedNoiseMps = 0.2,
     this.startPosition = const LatLng(49.25, -123.10),
     this.headingDeg = 20,
@@ -73,7 +81,7 @@ class SimulatedFixSource extends FixSource {
 
     // GPS error wanders rather than jumping independently each second, so
     // model it as a first-order autoregressive process.
-    const keep = 0.8;
+    final keep = noiseKeep;
     final fresh = gpsNoiseM * math.sqrt(1 - keep * keep);
     _noiseX = keep * _noiseX + fresh * _gaussian();
     _noiseY = keep * _noiseY + fresh * _gaussian();

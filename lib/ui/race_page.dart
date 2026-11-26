@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../audio/race_sounds.dart';
+import '../audio/sound_set.dart';
 import '../core/clock.dart';
 import '../core/profile.dart';
 import '../core/race_tracker.dart';
@@ -27,11 +28,15 @@ class RunOutcome {
   /// The boat was moving at the start: a DQ in a real race.
   final bool falseStart;
 
+  /// Run without checkpoint tones.
+  final bool muted;
+
   const RunOutcome(
     this.results, {
     required this.finished,
     this.personalBest = false,
     this.falseStart = false,
+    this.muted = false,
   });
 }
 
@@ -71,6 +76,11 @@ class RacePage extends StatefulWidget {
   /// Wind and water conditions, saved with the run.
   final Conditions? conditions;
 
+  final SoundSet soundSet;
+
+  /// No checkpoint tones (see [RaceSession.muted]).
+  final bool muted;
+
   const RacePage({
     super.key,
     required this.plan,
@@ -84,6 +94,8 @@ class RacePage extends StatefulWidget {
     this.personalBests,
     this.personalBestTime,
     this.conditions,
+    this.soundSet = SoundSet.classic,
+    this.muted = false,
   });
 
   @override
@@ -92,7 +104,7 @@ class RacePage extends StatefulWidget {
 
 class _RacePageState extends State<RacePage> {
   late final RaceSession _session;
-  final _sounds = AssetRaceSounds();
+  late final _sounds = AssetRaceSounds(set: widget.soundSet);
   String? _savedName;
 
   bool get _simulated => widget.simulation != null;
@@ -123,6 +135,7 @@ class _RacePageState extends State<RacePage> {
       countdown: widget.countdown,
       margin: widget.margin,
       announceCountdown: widget.autoStarted,
+      muted: widget.muted,
       personalBest: widget.simulation == null ? widget.personalBestTime : null,
     );
     _session.addListener(_onSessionChanged);
@@ -156,6 +169,7 @@ class _RacePageState extends State<RacePage> {
         finished: _session.phase == RacePhase.finished,
         personalBest: _newPersonalBest,
         falseStart: _session.falseStart,
+        muted: widget.muted,
       ),
     );
   }
@@ -224,6 +238,13 @@ class _RacePageState extends State<RacePage> {
           '${formatRaceTime(widget.plan.targetTime)}'
           '${widget.simulation != null ? ' (practice)' : ''}',
         ),
+        actions: [
+          if (widget.muted)
+            const Padding(
+              padding: EdgeInsets.only(right: 16),
+              child: Icon(Icons.volume_off, semanticLabel: 'Muted'),
+            ),
+        ],
       ),
       body: ListenableBuilder(
         listenable: _session,

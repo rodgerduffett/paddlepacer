@@ -54,18 +54,24 @@ class FakeClock implements Clock {
 
 void main() {
   final origin = DateTime.utc(2026, 11, 22, 10);
-  final plan = RacePlan(
+  final defaultPlan = RacePlan(
     profile: PaceProfile.genericSprint(),
     distanceM: 500,
     targetTime: const Duration(seconds: 110),
   );
+  final plan = defaultPlan;
 
   (RaceSession, RecordingSounds) run(
     double paceFactor, {
     double noise = 2.5,
     double? speedNoise = 0.2,
     int seed = 1,
+    bool muted = false,
+    RacePlan? racePlan,
+    double every = 100,
+    Duration runFor = const Duration(minutes: 3),
   }) {
+    final plan = racePlan ?? defaultPlan;
     late RaceSession session;
     late RecordingSounds sounds;
     fakeAsync((fake) {
@@ -73,7 +79,8 @@ void main() {
       sounds = RecordingSounds(clock, origin);
       session = RaceSession(
         plan: plan,
-        checkpoints: plan.checkpointsEvery(100),
+        checkpoints: plan.checkpointsEvery(every),
+        muted: muted,
         source: SimulatedFixSource(
           plan: plan,
           clock: clock,
@@ -87,7 +94,7 @@ void main() {
         countdown: const Duration(seconds: 15),
       );
       session.start();
-      fake.elapse(const Duration(minutes: 3));
+      fake.elapse(runFor);
     });
     return (session, sounds);
   }
@@ -108,6 +115,54 @@ void main() {
     final feedback = sounds.played.skip(3).map((e) => e.$2).toList();
     expect(feedback, [...List.filled(4, 'chime'), 'finish']);
     expect(session.results.length, 5);
+  });
+
+  test('muted: no checkpoint tones, but start and finish sound and the '
+      'run is recorded', () {
+    final (session, sounds) = run(1.03, muted: true);
+    expect(session.phase, RacePhase.finished);
+    expect(sounds.played.map((e) => e.$2), ['tick', 'tick', 'go', 'finish']);
+    expect(session.results.length, 5); // still timed at every checkpoint
+    expect(session.toRecord(simulated: true)!.muted, isTrue);
+  });
+
+  test('10 km is tracked along the path to the finish', () {
+    final long = RacePlan(
+      profile: PaceProfile.even(),
+      distanceM: 10000,
+      targetTime: const Duration(minutes: 50),
+    );
+    final (session, sounds) = run(
+      1.0,
+      racePlan: long,
+      every: 1000,
+      runFor: const Duration(minutes: 52),
+    );
+    expect(session.phase, RacePhase.finished);
+    expect(session.results.length, 10);
+    // Summing GPS wobble along the path must not finish far early: within
+    // about 1% (30 s in 50 min).
+    final err = session.results.last.actual - long.targetTime;
+    expect(err.inSeconds.abs(), lessThan(30), reason: '$err');
+    expect(sounds.played.last.$2, 'finish');
+  });
+
+  test('5 km practice 2% slow hears warnings, not chimes', () {
+    final long = RacePlan(
+      profile: PaceProfile.even(),
+      distanceM: 5000,
+      targetTime: const Duration(minutes: 24),
+    );
+    final (session, sounds) = run(
+      1.02,
+      racePlan: long,
+      every: 500,
+      runFor: const Duration(minutes: 26),
+    );
+    expect(session.phase, RacePhase.finished);
+    final feedback = sounds.played.skip(3).map((e) => e.$2).toList();
+    expect(feedback.where((s) => s == 'chime'), isEmpty, reason: '$feedback');
+    expect(feedback.last, 'finish');
   });
 
   test('athlete behind plan hears warnings', () {

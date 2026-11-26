@@ -363,6 +363,16 @@ class _RunRow extends StatelessWidget {
                     padding: EdgeInsets.only(left: 6),
                     child: FalseStartBadge(),
                   ),
+                if (run.muted)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Icon(
+                      Icons.volume_off,
+                      size: 18,
+                      semanticLabel: 'Muted',
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 const Spacer(),
                 if (run.personalBest)
                   Padding(
@@ -398,6 +408,7 @@ class _RunRow extends StatelessWidget {
                     _Dot(
                       result: i < run.results.length ? run.results[i] : null,
                       falseStart: i == 0 && run.falseStart,
+                      size: dotSize(run.checkpointsM.length, 12),
                     ),
                 ],
               ),
@@ -416,15 +427,17 @@ class _Dot extends StatelessWidget {
   /// First dot of a false-start run: red.
   final bool falseStart;
 
-  const _Dot({this.result, this.falseStart = false});
+  final double size;
+
+  const _Dot({this.result, this.falseStart = false, this.size = 12});
 
   @override
   Widget build(BuildContext context) {
     final r = result;
     final outline = Theme.of(context).colorScheme.outline;
     return Container(
-      width: 12,
-      height: 12,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: r == null

@@ -65,6 +65,11 @@ class RaceSession extends ChangeNotifier {
   /// practice). Finishing faster plays the personal-best fanfare.
   final Duration? personalBest;
 
+  /// No checkpoint tones: the run is tracked and recorded as usual, but
+  /// the athlete paddles without pace feedback (to see where they are
+  /// unaided). The countdown, go beep and finish still sound.
+  final bool muted;
+
   /// Tick at the very start of the countdown too: when the countdown
   /// starts by itself (sets), the athlete needs to hear that it has begun.
   final bool announceCountdown;
@@ -99,6 +104,7 @@ class RaceSession extends ChangeNotifier {
     this.useSpeedFilter = false,
     this.margin = Duration.zero,
     this.announceCountdown = false,
+    this.muted = false,
     this.personalBest,
   });
 
@@ -142,6 +148,7 @@ class RaceSession extends ChangeNotifier {
       personalBest: personalBest,
       falseStart: _falseStart,
       conditions: conditions,
+      muted: muted,
     );
   }
 
@@ -245,7 +252,7 @@ class RaceSession extends ChangeNotifier {
     _startPoint = startPoint;
     _tracker = RaceTracker(
       plan: plan,
-      course: StraightCourse(startPoint),
+      course: courseFor(plan.distanceM, startPoint),
       checkpoints: checkpoints,
       startTime: _startTime!,
       filter: useSpeedFilter ? DistanceFilter() : null,
@@ -277,7 +284,7 @@ class RaceSession extends ChangeNotifier {
             } else {
               sounds.finish();
             }
-          } else {
+          } else if (!muted) {
             crossed.last.onPace ? sounds.onPace() : sounds.behind();
           }
           notifyListeners();

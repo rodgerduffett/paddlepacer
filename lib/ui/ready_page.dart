@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../audio/sound_set.dart';
 import '../core/conditions.dart';
 import '../core/profile.dart';
 import '../core/race_tracker.dart';
@@ -62,6 +63,8 @@ class ReadyPage extends StatefulWidget {
   /// Wind and water conditions for the set, saved with each run.
   final Conditions conditions;
 
+  final SoundSet soundSet;
+
   const ReadyPage({
     super.key,
     required this.plan,
@@ -79,6 +82,7 @@ class ReadyPage extends StatefulWidget {
     this.personalBests,
     this.chasePersonalBest = false,
     this.conditions = const Conditions(),
+    this.soundSet = SoundSet.classic,
   });
 
   @override
@@ -89,6 +93,11 @@ class _ReadyPageState extends State<ReadyPage> {
   List<CheckpointResult>? _last;
   bool _lastWasPb = false;
   bool _lastFalseStart = false;
+  bool _lastMuted = false;
+
+  /// Run without checkpoint tones (still recorded). Applies to every run
+  /// started from here, including the rest of a hands-free set.
+  bool _muted = false;
 
   /// The plan for the next run (changes when chasing a PB that improves).
   late RacePlan _plan = widget.plan;
@@ -235,6 +244,8 @@ class _ReadyPageState extends State<ReadyPage> {
           personalBests: widget.personalBests,
           personalBestTime: _pb?.time,
           conditions: widget.conditions,
+          soundSet: widget.soundSet,
+          muted: _muted,
         ),
       ),
     );
@@ -246,6 +257,7 @@ class _ReadyPageState extends State<ReadyPage> {
         _last = results;
         _lastWasPb = outcome?.personalBest ?? false;
         _lastFalseStart = outcome?.falseStart ?? false;
+        _lastMuted = outcome?.muted ?? false;
         _runsHere++;
       }
       if (!_isSet) return;
@@ -313,7 +325,10 @@ class _ReadyPageState extends State<ReadyPage> {
                   complete: _last!.length == widget.checkpoints.length,
                   personalBest: _lastWasPb,
                   falseStart: _lastFalseStart,
+                  muted: _lastMuted,
                 ),
+              const SizedBox(height: 12),
+              _muteButton(theme),
               const SizedBox(height: 12),
               Expanded(
                 child: _resting
@@ -414,6 +429,30 @@ class _ReadyPageState extends State<ReadyPage> {
     );
   }
 
+  /// Large enough to hit through a dry bag. Off is loud and obvious, so a
+  /// muted run is never a surprise.
+  Widget _muteButton(ThemeData theme) {
+    final style = theme.textTheme.titleLarge;
+    return SizedBox(
+      height: 64,
+      child: _muted
+          ? FilledButton.icon(
+              onPressed: () => setState(() => _muted = false),
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.colorScheme.inverseSurface,
+                foregroundColor: theme.colorScheme.onInverseSurface,
+              ),
+              icon: const Icon(Icons.volume_off, size: 28),
+              label: _OneLine('Pacing tones OFF · tap for on', style: style),
+            )
+          : OutlinedButton.icon(
+              onPressed: () => setState(() => _muted = true),
+              icon: const Icon(Icons.volume_up, size: 28),
+              label: _OneLine('Pacing tones on · tap to mute', style: style),
+            ),
+    );
+  }
+
   Widget _startButton({required bool enabled}) => _bigButton(
     colour: Colors.green.shade700,
     onPressed: enabled ? _go : null,
@@ -472,6 +511,7 @@ class _LastRun extends StatelessWidget {
   final VoidCallback onTap;
   final bool personalBest;
   final bool falseStart;
+  final bool muted;
 
   const _LastRun({
     required this.results,
@@ -480,6 +520,7 @@ class _LastRun extends StatelessWidget {
     required this.onTap,
     this.personalBest = false,
     this.falseStart = false,
+    this.muted = false,
   });
 
   @override
@@ -519,11 +560,19 @@ class _LastRun extends StatelessWidget {
                       ],
                     )
                   else
-                    Text(
-                      complete
-                          ? 'Run $run'
-                          : 'Run $run · stopped at ${last.distanceM.round()} m',
-                      style: theme.textTheme.titleMedium,
+                    Row(
+                      children: [
+                        Text(
+                          complete
+                              ? 'Run $run'
+                              : 'Run $run · stopped at ${last.distanceM.round()} m',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        if (muted) ...[
+                          const SizedBox(width: 6),
+                          const Icon(Icons.volume_off, size: 20),
+                        ],
+                      ],
                     ),
                   Text(
                     '${formatRaceTime(last.actual)}  ${formatDelta(last.delta)}',
@@ -543,8 +592,8 @@ class _LastRun extends StatelessWidget {
                 children: [
                   for (var i = 0; i < results.length; i++)
                     Container(
-                      width: 14,
-                      height: 14,
+                      width: dotSize(results.length, 14),
+                      height: dotSize(results.length, 14),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         // A false start makes the first dot red.

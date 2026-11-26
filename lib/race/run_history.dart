@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:path_provider/path_provider.dart';
 
+import '../core/course.dart';
 import '../core/conditions.dart';
 import '../core/geo.dart';
 
@@ -52,6 +53,9 @@ class RunSummary {
   /// Wind and water conditions recorded with the run, if any.
   final Conditions? conditions;
 
+  /// Checkpoint tones were switched off for this run.
+  final bool muted;
+
   /// Direction of travel (degrees clockwise from north), from the start
   /// point to the furthest point reached; null if unknown.
   final double? headingDeg;
@@ -73,6 +77,7 @@ class RunSummary {
     this.personalBest = false,
     this.falseStart = false,
     this.conditions,
+    this.muted = false,
   });
 
   SavedCheckpoint? get finish =>
@@ -115,10 +120,14 @@ class RunSummary {
       personalBest: j['personalBest'] as bool? ?? false,
       falseStart: j['falseStart'] as bool? ?? false,
       conditions: Conditions.fromJson(j['conditions']),
+      muted: j['muted'] as bool? ?? false,
     );
   }
 
   static double? _heading(Map<String, dynamic> j) {
+    // Along a winding long-distance path there is no one direction.
+    final plan = j['plan'] as Map<String, dynamic>;
+    if (isPathCourse((plan['distanceM'] as num).toDouble())) return null;
     final sp = j['startPoint'] as List<dynamic>?;
     final fixes = j['fixes'] as List<dynamic>? ?? const [];
     if (sp == null || fixes.isEmpty) return null;

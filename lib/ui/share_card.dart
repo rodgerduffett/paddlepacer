@@ -176,10 +176,12 @@ class _RunLine extends StatelessWidget {
                   ),
                 ),
                 if (run.falseStart ||
+                    run.muted ||
                     run.conditions?.effectFor(run.headingDeg) != null)
                   Text(
                     [
                       if (run.falseStart) 'FALSE START',
+                      if (run.muted) 'muted',
                       if (run.conditions?.effectFor(run.headingDeg)
                           case final e?)
                         e.label,
@@ -204,6 +206,7 @@ class _RunLine extends StatelessWidget {
                   _dot(
                     k < run.results.length ? run.results[k] : null,
                     falseStart: k == 0 && run.falseStart,
+                    size: dotSize(run.checkpointsM.length, 9),
                   ),
               ],
             ),
@@ -217,21 +220,22 @@ class _RunLine extends StatelessWidget {
     );
   }
 
-  Widget _dot(SavedCheckpoint? r, {bool falseStart = false}) => Container(
-    width: 9,
-    height: 9,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: r == null
-          ? null
-          : falseStart
-          ? const Color(0xFFD50000)
-          : r.onPace
-          ? Colors.green.shade600
-          : Colors.amber.shade800,
-      border: r == null ? Border.all(color: Colors.black26) : null,
-    ),
-  );
+  Widget _dot(SavedCheckpoint? r, {bool falseStart = false, double size = 9}) =>
+      Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: r == null
+              ? null
+              : falseStart
+              ? const Color(0xFFD50000)
+              : r.onPace
+              ? Colors.green.shade600
+              : Colors.amber.shade800,
+          border: r == null ? Border.all(color: Colors.black26) : null,
+        ),
+      );
 }
 
 /// Seconds ahead (up) or behind (down) of target at each checkpoint, one

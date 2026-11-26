@@ -32,7 +32,8 @@ const _cards = [
     'Single chime: on pace or ahead at that checkpoint.',
     'Two harsh beeps: behind pace.',
     'Rising fanfare: finish. A bigger fanfare: new personal best.',
-    'Try Practice mode (bottom of the setup screen) to hear them all on land.',
+    'Pick Classic, Bells or Arcade sounds in setup. Try Practice mode '
+        '(bottom of the setup screen) to hear them all on land.',
   ]),
   _HelpCard(Icons.tune, 'Setting up', [
     'Event, then pace profile: how your speed should change through the '
@@ -55,6 +56,9 @@ const _cards = [
     'In a set, everything after the first START is hands-free: the button '
         'turns amber to count down the rest, then the next start runs by '
         'itself.',
+    'Mute the pacing tones on the Ready screen to paddle unaided: the run '
+        'is still timed and recorded, and you still hear the start and '
+        'finish.',
     'The screen stays on while ready; tracking and tones keep going if it '
         'locks.',
   ]),
@@ -70,7 +74,9 @@ const _cards = [
     'Phone GPS is good to about ±2–4 m: roughly ±0.5 s at race speed. '
         'Feedback every 50 m or more is most reliable; 10 m steps are best '
         'seen as encouragement.',
-    'Distance is measured in a straight line from where you started.',
+    'Sprint distances are measured in a straight line from where you '
+        'started. 5 km and 10 km follow the path you paddle, bends and '
+        'turns included.',
     'Everything stays on your phone. Shared data files include your GPS '
         'track (where you paddled); images and pace plans do not.',
   ]),

@@ -30,3 +30,11 @@ Duration? parseRaceTime(String text) {
   if (secs == null || secs <= 0) return null;
   return Duration(milliseconds: (secs * 1000).round());
 }
+
+/// Size for a run's checkpoint dots: smaller when there are many (e.g.
+/// every 100 m of a 10 km run), so they don't fill the screen.
+double dotSize(int count, double base) => count > 50
+    ? base * 0.5
+    : count > 20
+    ? base * 0.7
+    : base;

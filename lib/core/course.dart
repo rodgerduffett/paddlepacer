@@ -9,6 +9,45 @@ abstract class Course {
   double distanceAlong(LatLng position);
 }
 
+/// Events this long (5 km, 10 km) are paddled along a river, round a
+/// lake or up and back, so distance is measured along the path paddled
+/// ([OdometerCourse]) rather than straight from the start.
+const pathCourseFromM = 2000.0;
+
+bool isPathCourse(double distanceM) => distanceM >= pathCourseFromM;
+
+/// The course to use for an event of [distanceM] starting at [start].
+Course courseFor(double distanceM, LatLng start) =>
+    isPathCourse(distanceM) ? OdometerCourse(start) : StraightCourse(start);
+
+/// Distance along the path actually paddled, wherever it goes: like a
+/// bike computer. For long events on rivers and lakes.
+///
+/// GPS positions wobble by a metre or two even when still, and summing
+/// every small wobble would add phantom distance. So distance is only
+/// banked once the boat is at least [minStepM] from the last banked point
+/// (straight-line chords, which on any real bend lose a negligible amount);
+/// in between, the distance from that point is added provisionally, so
+/// progress stays smooth for timing checkpoints.
+class OdometerCourse implements Course {
+  final double minStepM;
+  LatLng _anchor;
+  double _banked = 0;
+
+  OdometerCourse(LatLng start, {this.minStepM = 5}) : _anchor = start;
+
+  @override
+  double distanceAlong(LatLng position) {
+    final d = haversineM(_anchor, position);
+    if (d >= minStepM) {
+      _banked += d;
+      _anchor = position;
+      return _banked;
+    }
+    return _banked + d;
+  }
+}
+
 /// A straight course measured as straight-line distance from the start.
 ///
 /// No heading is needed: sideways GPS error only enters as a second-order

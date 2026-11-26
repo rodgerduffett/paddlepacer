@@ -1,5 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
 
+import 'sound_set.dart';
+
 /// The sounds a race makes. Abstract so tests and the simulator can swap in
 /// a silent or recording implementation.
 abstract class RaceSounds {
@@ -19,7 +21,10 @@ abstract class RaceSounds {
 
 /// Plays the bundled WAV assets (see tool/generate_tones.dart).
 class AssetRaceSounds extends RaceSounds {
+  final SoundSet set;
   final _players = <String, AudioPlayer>{};
+
+  AssetRaceSounds({this.set = SoundSet.classic});
 
   static const _names = ['tick', 'go', 'chime', 'warning', 'finish', 'pb'];
 
@@ -36,7 +41,7 @@ class AssetRaceSounds extends RaceSounds {
       await player.setAudioContext(context);
       await player.setReleaseMode(ReleaseMode.stop);
       await player.setPlayerMode(PlayerMode.lowLatency);
-      await player.setSource(AssetSource('sounds/$name.wav'));
+      await player.setSource(AssetSource(set.asset(name)));
       await player.setVolume(1.0);
       _players[name] = player;
     }
@@ -67,5 +72,30 @@ class AssetRaceSounds extends RaceSounds {
       await p.dispose();
     }
     _players.clear();
+  }
+}
+
+/// Plays a sound set's on-pace then behind sound, so it can be heard
+/// before choosing it.
+class SoundPreview {
+  final _player = AudioPlayer(playerId: 'pacemaker-preview');
+  int _generation = 0;
+
+  Future<void> play(SoundSet set) async {
+    final gen = ++_generation;
+    try {
+      await _player.stop();
+      await _player.play(AssetSource(set.asset('chime')));
+      await Future<void>.delayed(const Duration(milliseconds: 1300));
+      if (gen != _generation) return; // another preview started
+      await _player.play(AssetSource(set.asset('warning')));
+    } catch (_) {
+      // No audio (e.g. tests): previews are optional.
+    }
+  }
+
+  Future<void> dispose() async {
+    _generation++;
+    await _player.dispose();
   }
 }

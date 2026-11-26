@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import '../audio/sound_set.dart';
 import '../core/conditions.dart';
 
 /// Small app-wide settings kept in settings.json.
@@ -50,4 +51,10 @@ class AppSettings {
       Conditions.fromJson((await _read())['conditions']) ?? const Conditions();
 
   Future<void> setConditions(Conditions c) => _set('conditions', c.toJson());
+
+  /// Chosen sound set.
+  Future<SoundSet> soundSet() async =>
+      SoundSet.byName((await _read())['soundSet']);
+
+  Future<void> setSoundSet(SoundSet s) => _set('soundSet', s.name);
 }

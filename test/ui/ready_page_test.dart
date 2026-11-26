@@ -69,6 +69,16 @@ void main() {
     expect(dayLabel, findsOneWidget);
     expect(tester.takeException(), isNull); // no overflow
 
+    // Mute and unmute the pacing tones.
+    expect(find.text('Pacing tones on · tap to mute'), findsOneWidget);
+    await tester.tap(find.text('Pacing tones on · tap to mute'));
+    await tester.pump();
+    expect(find.text('Pacing tones OFF · tap for on'), findsOneWidget);
+    await tester.tap(find.text('Pacing tones OFF · tap for on'));
+    await tester.pump();
+    expect(find.text('Pacing tones on · tap to mute'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(find.text('open'), findsOneWidget);

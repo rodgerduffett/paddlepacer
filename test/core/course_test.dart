@@ -84,4 +84,45 @@ void main() {
       expect(c.distanceAlong(at(6, 120)), closeTo(120, 0.01));
     });
   });
+
+  group('OdometerCourse', () {
+    test('sums the legs of a path with a turn', () {
+      final c = OdometerCourse(at(0, 0));
+      for (var n = 1; n <= 100; n++) {
+        c.distanceAlong(at(0, n * 4.0)); // 400 m north
+      }
+      double d = 0;
+      for (var e = 1; e <= 75; e++) {
+        d = c.distanceAlong(at(e * 4.0, 400)); // then 300 m east
+      }
+      expect(d, closeTo(700, 0.5)); // straight-line distance would be 500
+    });
+
+    test('progress is smooth between banked steps', () {
+      final c = OdometerCourse(at(0, 0));
+      expect(c.distanceAlong(at(0, 2)), closeTo(2, 0.01));
+      expect(c.distanceAlong(at(0, 4)), closeTo(4, 0.01));
+      expect(c.distanceAlong(at(0, 6)), closeTo(6, 0.01));
+      expect(c.distanceAlong(at(0, 8)), closeTo(8, 0.01));
+    });
+
+    test('GPS wobble while sitting still adds next to nothing', () {
+      final c = OdometerCourse(at(0, 0));
+      final rng = math.Random(3);
+      var d = 0.0;
+      for (var i = 0; i < 600; i++) {
+        // Ten minutes of ±1.5 m wobble around one spot.
+        d = c.distanceAlong(
+          at((rng.nextDouble() - 0.5) * 3, (rng.nextDouble() - 0.5) * 3),
+        );
+      }
+      expect(d, lessThan(5));
+    });
+
+    test('courseFor: straight for sprints, path for 5 km and up', () {
+      expect(courseFor(1000, at(0, 0)), isA<StraightCourse>());
+      expect(courseFor(5000, at(0, 0)), isA<OdometerCourse>());
+      expect(courseFor(10000, at(0, 0)), isA<OdometerCourse>());
+    });
+  });
 }
