@@ -5,6 +5,7 @@ import '../audio/sound_set.dart';
 import '../core/clock.dart';
 import '../core/profile.dart';
 import '../core/race_tracker.dart';
+import '../core/saved_course.dart';
 import '../location/device_fix_source.dart';
 import '../location/fix_source.dart';
 import '../location/simulated_fix_source.dart';
@@ -81,6 +82,9 @@ class RacePage extends StatefulWidget {
   /// No checkpoint tones (see [RaceSession.muted]).
   final bool muted;
 
+  /// Long events: the course to measure along (see [RaceSession]).
+  final SavedCourse? savedCourse;
+
   const RacePage({
     super.key,
     required this.plan,
@@ -96,6 +100,7 @@ class RacePage extends StatefulWidget {
     this.conditions,
     this.soundSet = SoundSet.classic,
     this.muted = false,
+    this.savedCourse,
   });
 
   @override
@@ -121,6 +126,7 @@ class _RacePageState extends State<RacePage> {
         plan: widget.plan,
         clock: clock,
         paceFactor: sim.paceFactor,
+        route: widget.savedCourse,
       );
     } else {
       clock = const SystemClock();
@@ -136,6 +142,7 @@ class _RacePageState extends State<RacePage> {
       margin: widget.margin,
       announceCountdown: widget.autoStarted,
       muted: widget.muted,
+      savedCourse: widget.savedCourse,
       personalBest: widget.simulation == null ? widget.personalBestTime : null,
     );
     _session.addListener(_onSessionChanged);

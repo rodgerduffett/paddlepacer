@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 
+import '../core/geo.dart';
 import 'device_fix_source.dart';
 
 enum GpsStatus {
@@ -32,6 +33,10 @@ class GpsMonitor extends ChangeNotifier {
   GpsStatus get status => _status;
   double? get accuracyM => _accuracyM;
   bool get hasFix => _accuracyM != null;
+
+  /// Latest position (null until the first fix).
+  LatLng? get position => _position;
+  LatLng? _position;
 
   static bool get platformSupported =>
       !kIsWeb &&
@@ -67,6 +72,7 @@ class GpsMonitor extends ChangeNotifier {
           locationSettings: raceLocationSettings(foreground: false),
         ).listen((p) {
           _accuracyM = p.accuracy;
+          _position = LatLng(p.latitude, p.longitude);
           _set(
             p.accuracy <= readyAccuracyM
                 ? GpsStatus.ready

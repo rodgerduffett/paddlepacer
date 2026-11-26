@@ -8,6 +8,8 @@ import '../race/personal_bests.dart';
 import '../audio/race_sounds.dart';
 import '../audio/sound_set.dart';
 import '../core/course.dart';
+import '../core/saved_course.dart';
+import '../courses/course_store.dart';
 import '../settings/app_settings.dart';
 import 'conditions_picker.dart';
 import '../sharing/incoming_files.dart';
@@ -86,6 +88,12 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   final _settings = AppSettings();
   Conditions _conditions = const Conditions();
   SoundSet _soundSet = SoundSet.classic;
+  final _courseStore = CourseStore();
+
+  /// Saved courses for the selected long event, and the one in use (null:
+  /// measure the path paddled).
+  List<SavedCourse> _courses = [];
+  SavedCourse? _course;
   final _preview = SoundPreview();
   PersonalBest? _pb;
   bool _chasePb = false;
@@ -157,6 +165,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
         _chasePb = false;
       });
       _loadPb();
+      _loadCourses();
     }
     _loadProfiles(select: p.name, applyTarget: true);
   }
@@ -250,6 +259,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     reps: _reps,
     rest: _rest,
     conditions: _conditions,
+    courseName: _course?.name,
   );
 
   void _openDay() {
@@ -296,6 +306,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           personalBests: _pbs,
           chasePersonalBest: _chasing,
           soundSet: _soundSet,
+          savedCourse: _course,
         ),
       ),
     );
@@ -312,7 +323,107 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     // Profiles are per event; keep the same name if there is one.
     _loadProfiles(select: _profile.name);
     _loadPb();
+    _loadCourses();
   });
+
+  Future<void> _loadCourses() async {
+    final event = _distance;
+    if (!isPathCourse(event)) {
+      setState(() {
+        _courses = [];
+        _course = null;
+      });
+      return;
+    }
+    final courses = await _courseStore.forEvent(event);
+    final want = await _settings.courseFor(event);
+    if (!mounted || _distance != event) return;
+    setState(() {
+      _courses = courses;
+      _course = courses.where((c) => c.name == want).firstOrNull;
+    });
+  }
+
+  void _chooseCourse(SavedCourse? c) {
+    setState(() => _course = c);
+    _settings.setCourseFor(_distance, c?.name);
+  }
+
+  Future<void> _deleteCourse(SavedCourse c) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete "${c.name}"?'),
+        content: const Text('Runs already done on it are kept.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _courseStore.delete(c.name, c.eventM);
+    if (_course?.name == c.name) _chooseCourse(null);
+    await _loadCourses();
+  }
+
+  Widget _coursePicker(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Course', style: theme.textTheme.titleMedium),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButton<SavedCourse?>(
+                  isExpanded: true,
+                  value: _course,
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('None: measure the path paddled'),
+                    ),
+                    for (final c in _courses)
+                      DropdownMenuItem(
+                        value: c,
+                        child: Text(c.name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: _chooseCourse,
+                ),
+              ),
+              if (_course case final c?)
+                IconButton(
+                  onPressed: () => _deleteCourse(c),
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Delete course',
+                ),
+            ],
+          ),
+          Text(
+            _course != null
+                ? 'Measured along the course, finishing back at its '
+                      'start/finish mark. Wandering off the line adds nothing.'
+                : _courses.isEmpty
+                ? 'Distance follows the path you paddle. To fix it to a '
+                      'course: after a run that starts and finishes at the '
+                      'same mark, long-press it in the day\'s runs and '
+                      'choose Save as course.'
+                : 'Distance follows the path you paddle.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _eventButtons(List<double> events, {String Function(double)? label}) =>
       SegmentedButton<double>(
@@ -366,15 +477,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           _eventButtons(_sprintEvents),
           const SizedBox(height: 8),
           _eventButtons(_longEvents, label: (d) => '${(d / 1000).round()} km'),
-          if (isPathCourse(_distance))
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Distance follows the path you paddle: river bends, '
-                'round a lake or up and back.',
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
+          if (isPathCourse(_distance)) _coursePicker(theme),
           const SizedBox(height: 24),
           Text('Pace profile', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),

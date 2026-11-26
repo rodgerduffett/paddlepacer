@@ -56,6 +56,9 @@ class RunSummary {
   /// Checkpoint tones were switched off for this run.
   final bool muted;
 
+  /// Saved course the run was measured along, if any.
+  final String? courseName;
+
   /// Direction of travel (degrees clockwise from north), from the start
   /// point to the furthest point reached; null if unknown.
   final double? headingDeg;
@@ -78,6 +81,7 @@ class RunSummary {
     this.falseStart = false,
     this.conditions,
     this.muted = false,
+    this.courseName,
   });
 
   SavedCheckpoint? get finish =>
@@ -121,6 +125,7 @@ class RunSummary {
       falseStart: j['falseStart'] as bool? ?? false,
       conditions: Conditions.fromJson(j['conditions']),
       muted: j['muted'] as bool? ?? false,
+      courseName: j['courseName'] as String?,
     );
   }
 
@@ -236,7 +241,9 @@ class RunSets {
     int reps = 1,
     Duration rest = Duration.zero,
     Conditions conditions = const Conditions(),
+    String? courseName,
   }) =>
+      '${courseName == null ? '' : 'course:$courseName|'}'
       '${distanceM.round()}|${target.inMilliseconds}|$profileName|'
       '${intervalM.round()}|${simulated ? 'sim' : 'gps'}|'
       '${margin.inMilliseconds}|$reps|${reps > 1 ? rest.inSeconds : 0}|'

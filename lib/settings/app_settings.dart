@@ -57,4 +57,11 @@ class AppSettings {
       SoundSet.byName((await _read())['soundSet']);
 
   Future<void> setSoundSet(SoundSet s) => _set('soundSet', s.name);
+
+  /// Name of the saved course last chosen for an event of [eventM].
+  Future<String?> courseFor(double eventM) async =>
+      (await _read())['course:${eventM.round()}'] as String?;
+
+  Future<void> setCourseFor(double eventM, String? name) =>
+      _set('course:${eventM.round()}', name);
 }

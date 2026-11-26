@@ -97,6 +97,7 @@ class _SetSection extends StatelessWidget {
             ),
           ),
           Text(
+            '${f.courseName != null ? '${f.courseName}  ·  ' : ''}'
             '${f.profileName}'
             '${f.margin > Duration.zero ? '  ·  margin ${(f.margin.inMilliseconds / 1000).toStringAsFixed(1)} s' : ''}',
             style: theme.textTheme.bodySmall,

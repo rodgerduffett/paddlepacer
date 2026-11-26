@@ -38,6 +38,9 @@ class RunRecord {
 
   /// Checkpoint tones were switched off for this run.
   final bool muted;
+
+  /// Saved course the run was measured along, if any.
+  final String? courseName;
   final List<CheckpointResult> results;
   final List<GpsFix> fixes;
   final List<TrackSample> samples;
@@ -58,6 +61,7 @@ class RunRecord {
     this.falseStart = false,
     this.conditions,
     this.muted = false,
+    this.courseName,
   });
 
   int _ms(DateTime t) => t.difference(startTime).inMilliseconds;
@@ -73,7 +77,12 @@ class RunRecord {
     'muted': muted,
     // How distance was measured: straight from the start, or along the
     // path paddled (long events).
-    'course': isPathCourse(plan.distanceM) ? 'path' : 'straight',
+    'course': courseName != null
+        ? 'saved'
+        : isPathCourse(plan.distanceM)
+        ? 'path'
+        : 'straight',
+    'courseName': courseName,
     'completed': completed,
     'plan': {
       'distanceM': plan.distanceM,

@@ -6,7 +6,9 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../audio/sound_set.dart';
 import '../core/conditions.dart';
 import '../core/profile.dart';
+import '../core/geo.dart';
 import '../core/race_tracker.dart';
+import '../core/saved_course.dart';
 import '../location/gps_monitor.dart';
 import '../race/personal_bests.dart';
 import '../race/run_history.dart';
@@ -65,6 +67,9 @@ class ReadyPage extends StatefulWidget {
 
   final SoundSet soundSet;
 
+  /// Long events: the saved course to race on (null: path paddled).
+  final SavedCourse? savedCourse;
+
   const ReadyPage({
     super.key,
     required this.plan,
@@ -83,6 +88,7 @@ class ReadyPage extends StatefulWidget {
     this.chasePersonalBest = false,
     this.conditions = const Conditions(),
     this.soundSet = SoundSet.classic,
+    this.savedCourse,
   });
 
   @override
@@ -246,6 +252,7 @@ class _ReadyPageState extends State<ReadyPage> {
           conditions: widget.conditions,
           soundSet: widget.soundSet,
           muted: _muted,
+          savedCourse: widget.savedCourse,
         ),
       ),
     );
@@ -316,6 +323,14 @@ class _ReadyPageState extends State<ReadyPage> {
                   style: theme.textTheme.bodyMedium,
                 ),
               ProfileMessage(profile: plan.profile),
+              if (widget.savedCourse case final course?)
+                gps == null
+                    ? _CourseLine(course: course)
+                    : ListenableBuilder(
+                        listenable: gps,
+                        builder: (context, _) =>
+                            _CourseLine(course: course, here: gps.position),
+                      ),
               if (gps != null) GpsStatusTile(gps: gps, large: true),
               if (_last != null)
                 _LastRun(
@@ -609,6 +624,35 @@ class _LastRun extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The course being raced and, with GPS, how far the boat is from its
+/// start/finish mark (amber when too far to start there).
+class _CourseLine extends StatelessWidget {
+  final SavedCourse course;
+  final LatLng? here;
+
+  const _CourseLine({required this.course, this.here});
+
+  /// Further than this from the mark and the start is in the wrong place.
+  static const nearM = 25.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = here;
+    final away = p == null ? null : haversineM(p, course.mark);
+    final far = away != null && away > nearM;
+    return Text(
+      'Course: ${course.name}'
+      '${away == null ? '' : '  ·  mark ${away.round()} m away'}',
+      textAlign: TextAlign.center,
+      style: theme.textTheme.titleMedium?.copyWith(
+        color: far ? Colors.amber.shade800 : null,
+        fontWeight: far ? FontWeight.w700 : null,
       ),
     );
   }

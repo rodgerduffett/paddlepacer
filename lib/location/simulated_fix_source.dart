@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import '../core/clock.dart';
 import '../core/geo.dart';
 import '../core/profile.dart';
+import '../core/saved_course.dart';
 import 'fix_source.dart';
 
 /// A virtual athlete paddling a straight course, reported through noisy
@@ -36,6 +37,10 @@ class SimulatedFixSource extends FixSource {
   final double headingDeg;
 
   final Duration interval;
+
+  /// Follow this course instead of a straight line (practice on a saved
+  /// course).
+  final SavedCourse? route;
   final math.Random _rng;
 
   StreamController<GpsFix>? _controller;
@@ -53,6 +58,7 @@ class SimulatedFixSource extends FixSource {
     this.startPosition = const LatLng(49.25, -123.10),
     this.headingDeg = 20,
     this.interval = const Duration(seconds: 1),
+    this.route,
     int? seed,
   }) : _rng = math.Random(seed);
 
@@ -87,13 +93,21 @@ class SimulatedFixSource extends FixSource {
     _noiseY = keep * _noiseY + fresh * _gaussian();
 
     final h = headingDeg * math.pi / 180;
-    final frame = LocalFrame(startPosition);
-    final p = frame.toLatLng(
-      LocalPoint(
-        distance * math.sin(h) + _noiseX,
-        distance * math.cos(h) + _noiseY,
-      ),
-    );
+    final route = this.route;
+    final LatLng p;
+    if (route != null) {
+      final frame = LocalFrame(route.mark);
+      final onCourse = frame.toLocal(route.pointAt(distance));
+      p = frame.toLatLng(onCourse + LocalPoint(_noiseX, _noiseY));
+    } else {
+      final frame = LocalFrame(startPosition);
+      p = frame.toLatLng(
+        LocalPoint(
+          distance * math.sin(h) + _noiseX,
+          distance * math.cos(h) + _noiseY,
+        ),
+      );
+    }
     double? speed;
     final sn = speedNoiseMps;
     if (sn != null) {

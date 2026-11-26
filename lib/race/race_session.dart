@@ -9,6 +9,7 @@ import '../core/distance_filter.dart';
 import '../core/geo.dart';
 import '../core/profile.dart';
 import '../core/race_tracker.dart';
+import '../core/saved_course.dart';
 import '../location/fix_source.dart';
 import 'run_record.dart';
 
@@ -70,6 +71,10 @@ class RaceSession extends ChangeNotifier {
   /// unaided). The countdown, go beep and finish still sound.
   final bool muted;
 
+  /// Long events: measure progress along this course (finishing back at
+  /// its mark) instead of along the path paddled.
+  final SavedCourse? savedCourse;
+
   /// Tick at the very start of the countdown too: when the countdown
   /// starts by itself (sets), the athlete needs to hear that it has begun.
   final bool announceCountdown;
@@ -105,6 +110,7 @@ class RaceSession extends ChangeNotifier {
     this.margin = Duration.zero,
     this.announceCountdown = false,
     this.muted = false,
+    this.savedCourse,
     this.personalBest,
   });
 
@@ -149,6 +155,7 @@ class RaceSession extends ChangeNotifier {
       falseStart: _falseStart,
       conditions: conditions,
       muted: muted,
+      courseName: savedCourse?.name,
     );
   }
 
@@ -252,7 +259,7 @@ class RaceSession extends ChangeNotifier {
     _startPoint = startPoint;
     _tracker = RaceTracker(
       plan: plan,
-      course: courseFor(plan.distanceM, startPoint),
+      course: savedCourse?.course() ?? courseFor(plan.distanceM, startPoint),
       checkpoints: checkpoints,
       startTime: _startTime!,
       filter: useSpeedFilter ? DistanceFilter() : null,

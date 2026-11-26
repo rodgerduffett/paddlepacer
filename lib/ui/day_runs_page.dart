@@ -4,6 +4,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/course.dart';
+import '../core/saved_course.dart';
+import '../courses/course_from_run.dart';
+import '../courses/course_store.dart';
+import 'save_course_page.dart';
 import '../core/profile.dart';
 import '../race/personal_bests.dart';
 import '../race/run_history.dart';
@@ -284,6 +289,7 @@ class _SetCard extends StatelessWidget {
               ],
             ),
             Text(
+              '${f.courseName != null ? '${f.courseName}  ·  ' : ''}'
               '${f.profileName}${step != null ? '  ·  every $step m' : ''}'
               '  ·  from ${_clock(f.startTime)}',
               style: theme.textTheme.bodySmall,
@@ -325,7 +331,7 @@ class _RunRow extends StatelessWidget {
     final tabular = const [FontFeature.tabularFigures()];
 
     return InkWell(
-      onLongPress: () => _sendRunAsChallenge(context, run),
+      onLongPress: () => _runActions(context, run),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Column(
@@ -478,6 +484,79 @@ class _Tag extends StatelessWidget {
 }
 
 /// Long-press on a run: send it (its time and pacing) as a challenge.
+/// Long-press on a run: what can be done with it.
+Future<void> _runActions(BuildContext context, RunSummary run) async {
+  final canBeCourse =
+      isPathCourse(run.distanceM) && !run.simulated && run.filePath != null;
+  final action = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.flag),
+            title: const Text('Send as a challenge'),
+            subtitle: const Text('Someone races your time and pacing'),
+            onTap: () => Navigator.pop(context, 'challenge'),
+          ),
+          if (canBeCourse)
+            ListTile(
+              leading: const Icon(Icons.route),
+              title: const Text('Save as course'),
+              subtitle: const Text(
+                'Later runs measure along this line and finish back at '
+                'the start mark',
+              ),
+              onTap: () => Navigator.pop(context, 'course'),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (!context.mounted) return;
+  switch (action) {
+    case 'challenge':
+      await _sendRunAsChallenge(context, run);
+    case 'course':
+      await _saveAsCourse(context, run);
+  }
+}
+
+Future<void> _saveAsCourse(BuildContext context, RunSummary run) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final nav = Navigator.of(context);
+  CourseDraft draft;
+  try {
+    draft = courseDraftFromRunJson(
+      jsonDecode(await File(run.filePath!).readAsString())
+          as Map<String, dynamic>,
+    );
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text('Could not read run: $e')));
+    return;
+  }
+  final saved = await nav.push<SavedCourse>(
+    MaterialPageRoute(
+      builder: (_) => SaveCoursePage(
+        draft: draft,
+        eventM: run.distanceM,
+        store: CourseStore(),
+      ),
+    ),
+  );
+  if (saved != null) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Saved "${saved.name}". Choose it in setup under Course.',
+        ),
+      ),
+    );
+  }
+}
+
 Future<void> _sendRunAsChallenge(BuildContext context, RunSummary run) async {
   final messenger = ScaffoldMessenger.of(context);
   final nav = Navigator.of(context);

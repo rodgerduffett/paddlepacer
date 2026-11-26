@@ -51,6 +51,10 @@ void main() {
 
     test('allows positions before start and past finish', () {
       final c = PolylineCourse.line(origin, at(0, 500));
+      // Paddled up to and past the finish, a fix every few metres.
+      for (var n = 0; n < 510; n += 5) {
+        c.distanceAlong(at(0, n.toDouble()));
+      }
       expect(c.distanceAlong(at(0, 510)), closeTo(510, 0.01));
       final c2 = PolylineCourse.line(origin, at(0, 500));
       expect(c2.distanceAlong(at(0, -3)), closeTo(-3, 0.01));
@@ -65,9 +69,23 @@ void main() {
         at(100, 400),
       ]);
       expect(c.lengthM, closeTo(500, 0.01));
-      expect(c.distanceAlong(at(1, 150)), closeTo(150, 0.01));
-      expect(c.distanceAlong(at(50, 202)), closeTo(250, 0.01));
-      expect(c.distanceAlong(at(98, 350)), closeTo(450, 0.01));
+      // Paddled along it, a fix every few metres, a little off the line.
+      final track = [
+        for (var n = 0; n <= 150; n += 5) at(1, n.toDouble()),
+        for (var e = 0; e <= 50; e += 5) at(e.toDouble(), 202),
+        for (var e = 54; e <= 98; e += 4) at(e.toDouble(), 202),
+        for (var n = 205; n <= 350; n += 5) at(98, n.toDouble()),
+      ];
+      final seen = <double>[];
+      for (final p in track) {
+        final d = c.distanceAlong(p);
+        if (p == at(1, 150) || p == at(50, 202) || p == at(98, 350)) {
+          seen.add(d);
+        }
+      }
+      expect(seen[0], closeTo(150, 0.01));
+      expect(seen[1], closeTo(250, 0.01));
+      expect(seen[2], closeTo(450, 0.01));
     });
 
     test('does not jump to a nearby later section of the course', () {

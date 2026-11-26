@@ -6,6 +6,7 @@ import 'package:pacemaker/audio/race_sounds.dart';
 import 'package:pacemaker/core/clock.dart';
 import 'package:pacemaker/core/geo.dart';
 import 'package:pacemaker/core/profile.dart';
+import 'package:pacemaker/core/saved_course.dart';
 import 'package:pacemaker/location/fix_source.dart';
 import 'package:pacemaker/location/simulated_fix_source.dart';
 import 'package:pacemaker/race/race_session.dart';
@@ -70,6 +71,7 @@ void main() {
     RacePlan? racePlan,
     double every = 100,
     Duration runFor = const Duration(minutes: 3),
+    SavedCourse? course,
   }) {
     final plan = racePlan ?? defaultPlan;
     late RaceSession session;
@@ -81,6 +83,7 @@ void main() {
         plan: plan,
         checkpoints: plan.checkpointsEvery(every),
         muted: muted,
+        savedCourse: course,
         source: SimulatedFixSource(
           plan: plan,
           clock: clock,
@@ -88,6 +91,7 @@ void main() {
           gpsNoiseM: noise,
           speedNoiseMps: speedNoise,
           seed: seed,
+          route: course,
         ),
         sounds: sounds,
         clock: clock,
@@ -163,6 +167,39 @@ void main() {
     final feedback = sounds.played.skip(3).map((e) => e.$2).toList();
     expect(feedback.where((s) => s == 'chime'), isEmpty, reason: '$feedback');
     expect(feedback.last, 'finish');
+  });
+
+  test('5 km on a saved out-and-back course: 2% slow, finishes at the '
+      'mark on time', () {
+    const mark = LatLng(-34.4363, 19.4462);
+    final f = LocalFrame(mark);
+    LatLng at(double e, double n) => f.toLatLng(LocalPoint(e, n));
+    final course = SavedCourse(
+      name: 'River',
+      eventM: 5000,
+      created: DateTime(2026, 11, 26),
+      // GPS measured it 1% short: pacing is stretched to finish at the mark.
+      points: [at(0, 0), at(0, 2470), at(6, 2476), at(6, 6), at(0, 0)],
+    );
+    final long = RacePlan(
+      profile: PaceProfile.even(),
+      distanceM: 5000,
+      targetTime: const Duration(minutes: 24),
+    );
+    final (session, sounds) = run(
+      1.02,
+      racePlan: long,
+      every: 500,
+      runFor: const Duration(minutes: 26),
+      course: course,
+    );
+    expect(session.phase, RacePhase.finished);
+    final feedback = sounds.played.skip(3).map((e) => e.$2).toList();
+    expect(feedback, [...List.filled(9, 'warning'), 'finish']);
+    final finish = session.results.last.actual;
+    final expected = long.targetTime * 1.02;
+    expect((finish - expected).inSeconds.abs(), lessThan(5), reason: '$finish');
+    expect(session.toRecord(simulated: true)!.courseName, 'River');
   });
 
   test('athlete behind plan hears warnings', () {

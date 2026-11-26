@@ -66,19 +66,30 @@ class StraightCourse implements Course {
 /// projected onto the line and the distance to that projected point is
 /// measured along the line.
 ///
-/// To stay robust where the course doubles back near itself, it only
-/// searches segments within [searchWindowM] of the last known progress.
+/// To stay robust where the course doubles back near itself (an out-and-
+/// back's return leg a few metres from the outbound one), each position may
+/// only match the part of the line from [backWindowM] behind to
+/// [aheadWindowM] ahead of the last progress. A match outside that is
+/// clamped to its edge, so after a GPS dropout progress catches up over a
+/// few fixes rather than jumping to another leg.
 class PolylineCourse implements Course {
   final List<LatLng> points;
-  final double searchWindowM;
+  final double backWindowM;
+  final double aheadWindowM;
 
   final LocalFrame _frame;
   late final List<LocalPoint> _local;
   late final List<double> _cumulative; // distance at the start of each vertex
   double _progress = 0;
 
-  PolylineCourse(this.points, {this.searchWindowM = 100})
-    : _frame = LocalFrame(points.first) {
+  PolylineCourse(
+    this.points, {
+    double searchWindowM = 100,
+    double? backWindowM,
+    double? aheadWindowM,
+  }) : backWindowM = backWindowM ?? searchWindowM,
+       aheadWindowM = aheadWindowM ?? searchWindowM,
+       _frame = LocalFrame(points.first) {
     if (points.length < 2) {
       throw ArgumentError('A polyline course needs at least two points');
     }
@@ -100,21 +111,28 @@ class PolylineCourse implements Course {
     final p = _frame.toLocal(position);
     var bestDist2 = double.infinity;
     var bestAlong = _progress;
+    final lo = _progress - backWindowM, hi = _progress + aheadWindowM;
     for (var i = 0; i < _local.length - 1; i++) {
       final segStart = _cumulative[i], segEnd = _cumulative[i + 1];
-      if (segEnd < _progress - searchWindowM ||
-          segStart > _progress + searchWindowM) {
-        continue;
-      }
+      final isFirst = i == 0, isLast = i == _local.length - 2;
+      // Skip segments wholly outside the window (the ends of the line
+      // extend past it on the first and last segments).
+      if ((segEnd < lo && !isLast) || (segStart > hi && !isFirst)) continue;
       final a = _local[i], b = _local[i + 1];
       final ab = b - a;
       final len2 = ab.dot(ab);
+      final segLen = segEnd - segStart;
       var t = len2 == 0 ? 0.0 : (p - a).dot(ab) / len2;
       // Allow running past either end of the line (before the start, beyond
       // the finish) on the first and last segments only.
-      final isFirst = i == 0, isLast = i == _local.length - 2;
       if (!isFirst && t < 0) t = 0;
       if (!isLast && t > 1) t = 1;
+      // Keep the match inside the window.
+      if (segLen > 0) {
+        final tLo = (lo - segStart) / segLen, tHi = (hi - segStart) / segLen;
+        if (t < tLo) t = tLo;
+        if (t > tHi) t = tHi;
+      }
       final proj = a + ab * t;
       final d2 = (p - proj).dot(p - proj);
       if (d2 < bestDist2) {
