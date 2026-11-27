@@ -12,6 +12,7 @@ import '../core/saved_course.dart';
 import '../courses/course_store.dart';
 import '../settings/app_settings.dart';
 import 'conditions_picker.dart';
+import '../sharing/course_file.dart';
 import '../sharing/incoming_files.dart';
 import '../race/run_history.dart';
 import 'day_runs_page.dart';
@@ -125,6 +126,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       if (mounted) setState(() => _soundSet = s);
     });
     profileToUse.addListener(_useImported);
+    courseToUse.addListener(_useImportedCourse);
   }
 
   /// [select]: name to select; [applyTarget]: also take the selected
@@ -168,6 +170,20 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       _loadCourses();
     }
     _loadProfiles(select: p.name, applyTarget: true);
+  }
+
+  /// A received course to use now: switch to its event and select it.
+  Future<void> _useImportedCourse() async {
+    final c = courseToUse.value;
+    if (c == null) return;
+    courseToUse.value = null;
+    await _settings.setCourseFor(c.eventM, c.name);
+    if (!mounted) return;
+    if (_distance != c.eventM && _events.contains(c.eventM)) {
+      _selectEvent(c.eventM); // loads its courses, selecting this one
+    } else {
+      await _loadCourses();
+    }
   }
 
   /// First run: show the guide before Android asks for location, so the
@@ -238,6 +254,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     profileToUse.removeListener(_useImported);
+    courseToUse.removeListener(_useImportedCourse);
     _gps.dispose();
     _preview.dispose();
     super.dispose();
@@ -349,6 +366,10 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     _settings.setCourseFor(_distance, c?.name);
   }
 
+  Future<void> _shareCourse(SavedCourse c) async {
+    await CourseFile.share(c, from: await _settings.yourName());
+  }
+
   Future<void> _deleteCourse(SavedCourse c) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -400,23 +421,31 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                   onChanged: _chooseCourse,
                 ),
               ),
-              if (_course case final c?)
+              if (_course case final c?) ...[
+                IconButton(
+                  onPressed: () => _shareCourse(c),
+                  icon: const Icon(Icons.share),
+                  tooltip: 'Send to the squad',
+                ),
                 IconButton(
                   onPressed: () => _deleteCourse(c),
                   icon: const Icon(Icons.delete_outline),
                   tooltip: 'Delete course',
                 ),
+              ],
             ],
           ),
           Text(
             _course != null
                 ? 'Measured along the course, finishing back at its '
-                      'start/finish mark. Wandering off the line adds nothing.'
+                      'start/finish mark. Wandering off the line adds '
+                      'nothing. Share sends it to the squad.'
                 : _courses.isEmpty
                 ? 'Distance follows the path you paddle. To fix it to a '
                       'course: after a run that starts and finishes at the '
                       'same mark, long-press it in the day\'s runs and '
-                      'choose Save as course.'
+                      'choose Save as course, or open a course sent by '
+                      'a squad mate.'
                 : 'Distance follows the path you paddle.',
             style: theme.textTheme.bodySmall,
           ),

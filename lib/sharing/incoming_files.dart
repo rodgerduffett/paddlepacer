@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../core/profile.dart';
+import '../core/saved_course.dart';
 
 /// Files opened with or shared to Pacemaker (see MainActivity.kt), as text.
 class IncomingFiles {
@@ -35,3 +36,7 @@ class IncomingFiles {
 /// A profile the athlete chose to "use now" from the import screen; the
 /// setup screen picks it up and selects it.
 final profileToUse = ValueNotifier<PaceProfile?>(null);
+
+/// A course the athlete chose to "use now" from the import screen; the
+/// setup screen switches to its event and selects it.
+final courseToUse = ValueNotifier<SavedCourse?>(null);

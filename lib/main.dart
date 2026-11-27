@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'courses/course_store.dart';
 import 'profiles/profile_store.dart';
+import 'sharing/course_file.dart';
 import 'sharing/incoming_files.dart';
 import 'sharing/profile_file.dart';
+import 'ui/import_course_page.dart';
 import 'ui/import_profile_page.dart';
 import 'ui/setup_page.dart';
 
@@ -45,13 +48,18 @@ class _PacemakerAppState extends State<PacemakerApp>
     });
   }
 
-  /// A file was opened with Pacemaker: if it is a shared profile, show it.
+  /// A file was opened with Pacemaker: if it is a shared profile or
+  /// course, show it.
   Future<void> _openShared(String text) async {
+    final course = CourseFile.decode(text);
+    if (course != null) return _openCourse(course);
     final profile = ProfileFile.decode(text);
     if (profile == null) {
       _messengerKey.currentState?.showSnackBar(
         const SnackBar(
-          content: Text('That file is not a Pacemaker pace plan or challenge'),
+          content: Text(
+            'That file is not a Pacemaker pace plan, challenge or course',
+          ),
         ),
       );
       return;
@@ -73,6 +81,26 @@ class _PacemakerAppState extends State<PacemakerApp>
     } else {
       _messengerKey.currentState?.showSnackBar(
         SnackBar(content: Text('Saved "${result.saved.name}"')),
+      );
+    }
+  }
+
+  Future<void> _openCourse(SharedCourse course) async {
+    await WidgetsBinding.instance.endOfFrame;
+    final nav = _navigatorKey.currentState;
+    if (nav == null) return;
+    final result = await nav.push<ImportCourseResult>(
+      MaterialPageRoute(
+        builder: (_) => ImportCoursePage(shared: course, store: CourseStore()),
+      ),
+    );
+    if (result == null) return;
+    if (result.useNow) {
+      nav.popUntil((r) => r.isFirst);
+      courseToUse.value = result.saved;
+    } else {
+      _messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text('Saved course "${result.saved.name}"')),
       );
     }
   }

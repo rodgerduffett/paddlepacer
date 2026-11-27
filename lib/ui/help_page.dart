@@ -77,9 +77,12 @@ const _cards = [
     'Sprint distances are measured in a straight line from where you '
         'started. 5 km and 10 km follow the path you paddle, or a saved '
         'course: long-press a run that started and finished at the same '
-        'mark and choose Save as course.',
+        'mark and choose Save as course. Share a course from setup to give '
+        'the whole squad the same line and finish.',
     'Everything stays on your phone. Shared data files include your GPS '
-        'track (where you paddled); images and pace plans do not.',
+        'track (where you paddled). A shared course is the course line, '
+        'so it shows where you paddle, but no times. Images and pace plans '
+        'include no location.',
   ]),
 ];
 
