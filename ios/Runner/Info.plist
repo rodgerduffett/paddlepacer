@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Pacemaker</string>
+	<string>PaddlePacer</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -67,9 +67,9 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Pacemaker uses GPS to measure your pace during a race.</string>
+	<string>PaddlePacer uses GPS to measure your pace during a race.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Pacemaker keeps tracking your pace with the screen locked during a race.</string>
+	<string>PaddlePacer keeps tracking your pace with the screen locked during a race.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

@@ -18,7 +18,7 @@ final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   _hideSystemBars();
-  runApp(const PacemakerApp());
+  runApp(const PaddlePacerApp());
 }
 
 /// Auto-hides the status and navigation bars: they come back briefly with
@@ -26,14 +26,14 @@ void main() {
 void _hideSystemBars() =>
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
-class PacemakerApp extends StatefulWidget {
-  const PacemakerApp({super.key});
+class PaddlePacerApp extends StatefulWidget {
+  const PaddlePacerApp({super.key});
 
   @override
-  State<PacemakerApp> createState() => _PacemakerAppState();
+  State<PaddlePacerApp> createState() => _PaddlePacerAppState();
 }
 
-class _PacemakerAppState extends State<PacemakerApp>
+class _PaddlePacerAppState extends State<PaddlePacerApp>
     with WidgetsBindingObserver {
   final _incoming = IncomingFiles();
   StreamSubscription<String>? _sub;
@@ -48,7 +48,7 @@ class _PacemakerAppState extends State<PacemakerApp>
     });
   }
 
-  /// A file was opened with Pacemaker: if it is a shared profile or
+  /// A file was opened with PaddlePacer: if it is a shared profile or
   /// course, show it.
   Future<void> _openShared(String text) async {
     final course = CourseFile.decode(text);
@@ -58,7 +58,7 @@ class _PacemakerAppState extends State<PacemakerApp>
       _messengerKey.currentState?.showSnackBar(
         const SnackBar(
           content: Text(
-            'That file is not a Pacemaker pace plan, challenge or course',
+            'That file is not a PaddlePacer pace plan, challenge or course',
           ),
         ),
       );
@@ -124,7 +124,7 @@ class _PacemakerAppState extends State<PacemakerApp>
     return MaterialApp(
       navigatorKey: _navigatorKey,
       scaffoldMessengerKey: _messengerKey,
-      title: 'Pacemaker',
+      title: 'PaddlePacer',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),

@@ -89,11 +89,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.womble" "\0"
+            VALUE "CompanyName", "rodgerduffett" "\0"
             VALUE "FileDescription", "pacemaker" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "pacemaker" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.womble. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 rodgerduffett. All rights reserved." "\0"
             VALUE "OriginalFilename", "pacemaker.exe" "\0"
             VALUE "ProductName", "pacemaker" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

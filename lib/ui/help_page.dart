@@ -21,7 +21,7 @@ class _HelpCard {
 }
 
 const _cards = [
-  _HelpCard(Icons.timer, 'Pacemaker', [
+  _HelpCard(Icons.timer, 'PaddlePacer', [
     'Audible pace feedback for sprint kayak, from an ordinary phone.',
     'Pick an event and a target time. During the run the phone sounds a '
         'tone at each checkpoint: on pace, or behind.',
@@ -68,7 +68,7 @@ const _cards = [
     'Share a set as an image for quick review in a chat, or the data files '
         'for analysis.',
     'Send a pace plan or a challenge to a teammate or athlete; they open the '
-        'file with Pacemaker.',
+        'file with PaddlePacer.',
   ]),
   _HelpCard(Icons.info_outline, 'Good to know', [
     'Phone GPS is good to about ±2–4 m: roughly ±0.5 s at race speed. '

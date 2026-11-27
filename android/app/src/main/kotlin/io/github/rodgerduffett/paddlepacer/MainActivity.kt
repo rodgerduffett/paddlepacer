@@ -1,4 +1,4 @@
-package com.womble.pacemaker
+package io.github.rodgerduffett.paddlepacer
 
 import android.content.Intent
 import android.net.Uri
@@ -8,7 +8,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Receives files shared with or opened in Pacemaker (e.g. a pace plan or
+ * Receives files shared with or opened in PaddlePacer (e.g. a pace plan or
  * challenge sent over WhatsApp) and hands their text to Dart over the
  * "pacemaker/incoming" channel.
  */

@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../core/profile.dart';
 import '../core/saved_course.dart';
 
-/// Files opened with or shared to Pacemaker (see MainActivity.kt), as text.
+/// Files opened with or shared to PaddlePacer (see MainActivity.kt), as text.
 class IncomingFiles {
   static const _channel = MethodChannel('pacemaker/incoming');
   final _files = StreamController<String>.broadcast();

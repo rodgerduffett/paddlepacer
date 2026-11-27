@@ -15,7 +15,7 @@ class ImportCourseResult {
   const ImportCourseResult(this.saved, {required this.useNow});
 }
 
-/// Shown when a shared course is opened with Pacemaker: a sketch, its
+/// Shown when a shared course is opened with PaddlePacer: a sketch, its
 /// length and who sent it, with Save / Save and use.
 class ImportCoursePage extends StatefulWidget {
   final SharedCourse shared;

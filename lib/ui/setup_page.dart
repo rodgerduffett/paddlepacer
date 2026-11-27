@@ -477,7 +477,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     final targetValid = _chasing || _targetTime != null;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pacemaker'),
+        title: const Text('PaddlePacer'),
         actions: [
           IconButton(
             onPressed: _openDay,

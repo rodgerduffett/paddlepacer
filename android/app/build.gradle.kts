@@ -18,7 +18,7 @@ val keystoreProperties = Properties().apply {
 val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
 
 android {
-    namespace = "com.womble.pacemaker"
+    namespace = "io.github.rodgerduffett.paddlepacer"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -32,7 +32,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.womble.pacemaker"
+        applicationId = "io.github.rodgerduffett.paddlepacer"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -56,10 +56,10 @@ android {
         debug {
             // Installs alongside the release app: separate id and name.
             applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Pacemaker Dev"
+            manifestPlaceholders["appLabel"] = "PaddlePacer Dev"
         }
         release {
-            manifestPlaceholders["appLabel"] = "Pacemaker"
+            manifestPlaceholders["appLabel"] = "PaddlePacer"
             signingConfig = if (hasReleaseKey) {
                 signingConfigs.getByName("release")
             } else {

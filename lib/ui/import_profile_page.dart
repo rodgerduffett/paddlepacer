@@ -16,7 +16,7 @@ class ImportResult {
   const ImportResult(this.saved, {required this.useNow});
 }
 
-/// Shown when a shared profile is opened with Pacemaker: who it's from,
+/// Shown when a shared profile is opened with PaddlePacer: who it's from,
 /// their message, the target and the pacing, with Save / Use now.
 class ImportProfilePage extends StatefulWidget {
   final PaceProfile profile;

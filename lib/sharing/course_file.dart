@@ -17,8 +17,9 @@ class SharedCourse {
 }
 
 /// The file format for passing a saved course round the squad: the same
-/// kind of small JSON document as a shared profile, opened with Pacemaker.
+/// kind of small JSON document as a shared profile, opened with PaddlePacer.
 class CourseFile {
+  // Kept from the app's first name, so files already sent still open.
   static const type = 'pacemaker-course';
   static const version = 1;
 
@@ -79,7 +80,7 @@ class CourseFile {
     '🗺️ Course${from != null ? ' from $from' : ''}: ${c.name} '
         '(${(c.eventM / 1000).round()} km, starts and finishes at the '
         'same mark)',
-    'Open the attached file with the Pacemaker app.',
+    'Open the attached file with the PaddlePacer app.',
   ].join('\n');
 
   /// Shares [c] as a file through the system share sheet.
@@ -90,13 +91,13 @@ class CourseFile {
         .trim()
         .replaceAll(' ', '_');
     final file = File(
-      '${dir.path}/${safe.isEmpty ? 'course' : safe}.pacemaker.json',
+      '${dir.path}/${safe.isEmpty ? 'course' : safe}.paddlepacer.json',
     );
     await file.writeAsString(jsonEncode(encode(c, from: from)));
     await SharePlus.instance.share(
       ShareParams(
         text: caption(c, from: from),
-        subject: 'Pacemaker course: ${c.name}',
+        subject: 'PaddlePacer course: ${c.name}',
         files: [XFile(file.path, mimeType: 'application/json')],
       ),
     );

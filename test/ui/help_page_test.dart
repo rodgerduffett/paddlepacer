@@ -32,7 +32,7 @@ void main() {
     await open(tester, firstRun: true);
     expect(find.text('Welcome'), findsOneWidget);
     final titles = [
-      'Pacemaker',
+      'PaddlePacer',
       'The sounds',
       'Setting up',
       'On the water',

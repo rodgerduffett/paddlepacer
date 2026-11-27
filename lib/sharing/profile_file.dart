@@ -10,8 +10,9 @@ import '../ui/format.dart';
 
 /// The file format for profiles passed between athletes and coaches: a
 /// small JSON document, sent through any chat or email app and opened with
-/// Pacemaker.
+/// PaddlePacer.
 class ProfileFile {
+  // Kept from the app's first name, so files already sent still open.
   static const type = 'pacemaker-profile';
   static const version = 1;
 
@@ -90,7 +91,7 @@ class ProfileFile {
     return [
       head,
       if (p.note != null) '“${p.note}”',
-      'Open the attached file with the Pacemaker app.',
+      'Open the attached file with the PaddlePacer app.',
     ].join('\n');
   }
 
@@ -102,13 +103,13 @@ class ProfileFile {
         .trim()
         .replaceAll(' ', '_');
     final file = File(
-      '${dir.path}/${safe.isEmpty ? 'profile' : safe}.pacemaker.json',
+      '${dir.path}/${safe.isEmpty ? 'profile' : safe}.paddlepacer.json',
     );
     await file.writeAsString(jsonEncode(encode(p)));
     await SharePlus.instance.share(
       ShareParams(
         text: caption(p),
-        subject: 'Pacemaker: ${p.name}',
+        subject: 'PaddlePacer: ${p.name}',
         files: [XFile(file.path, mimeType: 'application/json')],
       ),
     );

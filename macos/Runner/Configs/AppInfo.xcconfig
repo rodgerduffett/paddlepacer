@@ -8,7 +8,7 @@
 PRODUCT_NAME = pacemaker
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.womble.pacemaker
+PRODUCT_BUNDLE_IDENTIFIER = io.github.rodgerduffett.paddlepacer
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.womble. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 rodgerduffett. All rights reserved.

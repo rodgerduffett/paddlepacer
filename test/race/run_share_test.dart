@@ -32,11 +32,11 @@ void main() {
     ]);
     expect(
       text,
-      'Pacemaker · 22 Nov 2026 · 500 m, target 1:50.0\n'
+      'PaddlePacer · 22 Nov 2026 · 500 m, target 1:50.0\n'
       '1. 14:37  1:51.0 (+1.0s)  🟢🟢🟢🟠🟠\n'
       '2. 14:41  stopped at 200 m  🟢🟠○○○',
     );
   });
 
-  test('empty', () => expect(shareText([]), 'Pacemaker: no runs'));
+  test('empty', () => expect(shareText([]), 'PaddlePacer: no runs'));
 }

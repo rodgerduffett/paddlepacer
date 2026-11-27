@@ -75,7 +75,7 @@ void main() {
       ProfileFile.caption(plan),
       '📋 Pace plan from Coach Sam: 500 m in 1:45.0\n'
       '“Focus on the last 200 m”\n'
-      'Open the attached file with the Pacemaker app.',
+      'Open the attached file with the PaddlePacer app.',
     );
     final challenge = plan.copyWith(
       kind: PaceProfile.kindChallenge,

@@ -40,7 +40,7 @@ class _SharePreviewPageState extends State<SharePreviewPage> {
         '${first.day.toString().padLeft(2, '0')}_'
         '${first.hour.toString().padLeft(2, '0')}'
         '${first.minute.toString().padLeft(2, '0')}';
-    final file = File('${dir.path}/pacemaker_$stamp.png');
+    final file = File('${dir.path}/paddlepacer_$stamp.png');
     await file.writeAsBytes(bytes!.buffer.asUint8List());
     return file;
   }
@@ -53,7 +53,7 @@ class _SharePreviewPageState extends State<SharePreviewPage> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(png.path, mimeType: 'image/png')],
-          text: 'Pacemaker · ${f.distanceM.round()} m session',
+          text: 'PaddlePacer · ${f.distanceM.round()} m session',
         ),
       );
     } finally {

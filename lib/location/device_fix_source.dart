@@ -21,7 +21,7 @@ LocationSettings raceLocationSettings({bool foreground = true}) {
       forceLocationManager: true,
       foregroundNotificationConfig: foreground
           ? const ForegroundNotificationConfig(
-              notificationTitle: 'Pacemaker race in progress',
+              notificationTitle: 'PaddlePacer race in progress',
               notificationText: 'Tracking your pace with GPS',
               notificationChannelName: 'Race tracking',
               // Small white status-bar icon (res/drawable-*/ic_stat_pacemaker).
