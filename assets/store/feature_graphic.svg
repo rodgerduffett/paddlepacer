@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00796B"/><stop offset="1" stop-color="#004D40"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="500" fill="url(#bg)"/>
+  <!-- water ripples -->
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="6" stroke-linecap="round">
+    <path d="M -20 430 q 60 -18 120 0 t 120 0 t 120 0 t 120 0 t 120 0 t 120 0 t 120 0 t 120 0 t 120 0"/>
+    <path d="M -80 470 q 60 -18 120 0 t 120 0 t 120 0 t 120 0 t 120 0 t 120 0 t 120 0 t 120 0 t 120 0 t 120 0"/>
+  </g>
+  <!-- stopwatch from the app icon, 1024 box scaled to ~400 px -->
+  <g transform="translate(40 40) scale(0.40)">
+    <rect x="472" y="150" width="80" height="58" rx="14" fill="#FFFFFF"/>
+    <rect x="497" y="196" width="30" height="50" fill="#FFFFFF"/>
+    <path d="M 553.8 242.9 A 300 300 0 1 1 214.9 581.8" fill="none" stroke="#66BB6A" stroke-width="64" stroke-linecap="round"/>
+    <path d="M 218.6 477.6 A 300 300 0 0 1 434.4 250.2" fill="none" stroke="#FFB300" stroke-width="64" stroke-linecap="round"/>
+    <line x1="512" y1="540" x2="377.6" y2="405.6" stroke="#FFFFFF" stroke-width="44" stroke-linecap="round"/>
+    <circle cx="512" cy="540" r="44" fill="#FFFFFF"/>
+  </g>
+  <g font-family="Ubuntu Sans" fill="#FFFFFF">
+    <text x="468" y="208" font-size="88" font-weight="700" letter-spacing="-1">PaddlePacer</text>
+    <text x="471" y="262" font-size="34" font-weight="500" fill-opacity="0.92">Hear your pace as you paddle</text>
+    <!-- tone legend -->
+    <circle cx="486" cy="324" r="11" fill="#66BB6A"/>
+    <text x="510" y="335" font-size="28" font-weight="500" fill-opacity="0.9">on pace</text>
+    <circle cx="656" cy="324" r="11" fill="#FFB300"/>
+    <circle cx="684" cy="324" r="11" fill="#FFB300"/>
+    <text x="708" y="335" font-size="28" font-weight="500" fill-opacity="0.9">push now</text>
+  </g>
+</svg>
